@@ -77,6 +77,11 @@ pub fn provider() -> PermissionsServiceProvider {
 
 /// The test application with extra environment.
 pub fn configure_with(envs: &[(&str, &str)]) -> ApplicationBuilder {
+    configure_provider(envs, provider())
+}
+
+/// The test application with extra environment and a provider of its own.
+pub fn configure_provider(envs: &[(&str, &str)], provider: PermissionsServiceProvider) -> ApplicationBuilder {
     let mut all = vec![
         (
             "DB_CONNECTION".to_owned(),
@@ -88,7 +93,7 @@ pub fn configure_with(envs: &[(&str, &str)]) -> ApplicationBuilder {
         ),
     ];
     all.extend(envs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
-    testing_for_rust_laravel::app::configure(DIR, provider())
+    testing_for_rust_laravel::app::configure(DIR, provider)
         .with_envs(all)
         .with_migrations(fixture_migrations())
         .with_providers(|providers| {
@@ -106,6 +111,12 @@ pub fn configure_with(envs: &[(&str, &str)]) -> ApplicationBuilder {
                 route.get("/before-unloaded/{ability}", before);
                 route
                     .get("/before-after-grant/{ability}", before_after_grant)
+                    .middleware(LoadPermissions::<User>::new());
+                route
+                    .get("/before-rolled-back/{ability}", before_rolled_back)
+                    .middleware(LoadPermissions::<User>::new());
+                route
+                    .get("/before-committed/{ability}", before_committed)
                     .middleware(LoadPermissions::<User>::new());
                 route
                     .get("/before-in-task/{ability}", before_in_task)
@@ -153,6 +164,43 @@ async fn before_after_grant(request: Request) -> laravel::Result<String> {
     Ok(format!("{first} {}", verdict(gate::before(&user, &ability))))
 }
 
+/// Grants the ability inside a transaction that rolls back, then asks `gate::before` and the
+/// database: the rolled-back grant must not stay in the snapshot.
+async fn before_rolled_back(request: Request) -> laravel::Result<String> {
+    let ability = request.route("ability").unwrap_or_default().to_owned();
+    let Some(user) = request.user::<User>().await? else {
+        return Ok("guest".to_owned());
+    };
+    let first = verdict(gate::before(&user, &ability));
+    let granted = user.clone();
+    let name = ability.clone();
+    let rolled_back = laravel::db::transaction(async move |_| -> laravel::Result<()> {
+        granted.give_permission_to([name.as_str()]).await?;
+        Err(laravel::Error::msg("roll back"))
+    })
+    .await;
+    assert!(rolled_back.is_err());
+    let held = user.has_permission_to(ability.as_str()).await?;
+    Ok(format!("{first} {} db={held}", verdict(gate::before(&user, &ability))))
+}
+
+/// Grants the ability inside a transaction that commits, then asks `gate::before`.
+async fn before_committed(request: Request) -> laravel::Result<String> {
+    let ability = request.route("ability").unwrap_or_default().to_owned();
+    let Some(user) = request.user::<User>().await? else {
+        return Ok("guest".to_owned());
+    };
+    let first = verdict(gate::before(&user, &ability));
+    let granted = user.clone();
+    let name = ability.clone();
+    laravel::db::transaction(async move |_| -> laravel::Result<()> {
+        granted.give_permission_to([name.as_str()]).await?;
+        Ok(())
+    })
+    .await?;
+    Ok(format!("{first} {}", verdict(gate::before(&user, &ability))))
+}
+
 /// Asks `gate::before` from a task the request spawns (as a queued job would run): the
 /// request's snapshot never reaches it.
 async fn before_in_task(request: Request) -> laravel::Result<String> {
@@ -179,6 +227,15 @@ pub fn create() -> Application {
 /// Assignments on.
 pub fn create_assignments() -> Application {
     configure_with(&[("PERMISSIONS_ASSIGNMENTS", "true")]).create()
+}
+
+/// Assignments on, with only `User` registered (the README's setup).
+pub fn create_users_only() -> Application {
+    configure_provider(
+        &[("PERMISSIONS_ASSIGNMENTS", "true")],
+        PermissionsServiceProvider::new().with_morph::<User>(),
+    )
+    .create()
 }
 
 /// Assignments on, unscoped grants not counting inside a scope.

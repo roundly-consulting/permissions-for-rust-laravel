@@ -24,18 +24,22 @@
 //! Use `before` only in a policy whose abilities take no record: PHP lets a record-scoped check
 //! (`can('update', $post)`) through to the policy, so a coarse permission never overrides
 //! ownership. The snapshot is the request's own: it never reaches a job the request dispatches,
-//! and this crate's writes in the request refresh it.
+//! and this crate's writes in the request refresh it. A write inside a transaction clears the
+//! snapshot at once and re-takes it when the transaction commits; when it rolls back, `before`
+//! answers `None` until the next write or [`remember`], so a rolled-back grant never allows.
 
 use std::collections::HashSet;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, PoisonError, RwLock};
 
 use laravel::context::Context;
+use laravel::db;
 use laravel::model::Model;
 use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
 
 use crate::config::PermissionsConfig;
 use crate::data::{Holder, HolderKind};
-use crate::error::Result;
+use crate::error::{PermissionsError, Result};
 use crate::handle::PermissionScope;
 use crate::support::catalog;
 use crate::support::grants::GrantSet;
@@ -54,9 +58,36 @@ struct Snapshot {
     config: PermissionsConfig,
 }
 
-/// The request's snapshot.
+/// The request's snapshot, and whose it is (kept while the snapshot is cleared for a pending
+/// transaction).
 #[derive(Default)]
-struct Slot(RwLock<Option<Arc<Snapshot>>>);
+struct Slot(RwLock<SlotState>);
+
+#[derive(Default)]
+struct SlotState {
+    holder: Option<Holder>,
+    snapshot: Option<Arc<Snapshot>>,
+}
+
+impl Slot {
+    fn holder(&self) -> Option<Holder> {
+        self.0.read().unwrap_or_else(PoisonError::into_inner).holder.clone()
+    }
+
+    fn snapshot(&self) -> Option<Arc<Snapshot>> {
+        self.0.read().unwrap_or_else(PoisonError::into_inner).snapshot.clone()
+    }
+
+    fn fill(&self, holder: Holder, snapshot: Option<Arc<Snapshot>>) {
+        let mut state = self.0.write().unwrap_or_else(PoisonError::into_inner);
+        state.holder = Some(holder);
+        state.snapshot = snapshot;
+    }
+
+    fn clear(&self) {
+        self.0.write().unwrap_or_else(PoisonError::into_inner).snapshot = None;
+    }
+}
 
 tokio::task_local! {
     // The request's slot: a task-local, so a queued job (another task) never sees it.
@@ -119,26 +150,45 @@ pub async fn remember_holder(holder: Holder) -> Result<()> {
     let Some(slot) = slot() else {
         return Ok(());
     };
-    let snapshot = take(holder).await?.map(Arc::new);
-    *slot.0.write().unwrap_or_else(PoisonError::into_inner) = snapshot;
+    let snapshot = take(holder.clone()).await?.map(Arc::new);
+    slot.fill(holder, snapshot);
     Ok(())
 }
 
 /// Re-takes the request's snapshot, if it has one (after a write).
+///
+/// The write may sit in an open transaction, so the snapshot is cleared now (`before` answers
+/// `None`) and re-taken once the transaction commits, or right away without one (the PHP memo
+/// flush on `TransactionRolledBack`). A rollback discards the re-take and leaves it cleared.
 pub(crate) async fn refresh() -> Result<()> {
     let Some(slot) = slot() else {
         return Ok(());
     };
-    let holder = slot
-        .0
-        .read()
-        .unwrap_or_else(PoisonError::into_inner)
-        .as_ref()
-        .map(|snapshot| snapshot.holder.clone());
-    if let Some(holder) = holder {
-        remember_holder(holder).await?;
-    }
-    Ok(())
+    let Some(holder) = slot.holder() else {
+        return Ok(());
+    };
+    slot.clear();
+    // The re-take runs inline without a transaction, where its error is the caller's; after a
+    // commit it runs in a task of its own, where a failure would turn the committed transaction
+    // into an error, so it is reported and the snapshot stays cleared (the policy decides).
+    let inline = Arc::new(AtomicBool::new(true));
+    let running_inline = Arc::clone(&inline);
+    let registered = db::after_commit(move || async move {
+        match take(holder.clone()).await {
+            Ok(snapshot) => {
+                slot.fill(holder, snapshot.map(Arc::new));
+                Ok(())
+            }
+            Err(error) if running_inline.load(Ordering::SeqCst) => Err(laravel::Error::from(error)),
+            Err(error) => {
+                laravel::report(error);
+                Ok(())
+            }
+        }
+    })
+    .await;
+    inline.store(false, Ordering::SeqCst);
+    registered.map_err(PermissionsError::lift)
 }
 
 /// Whether the permission check grants `ability`: `scopes` (`None` = unscoped) at the check time.
@@ -163,7 +213,7 @@ where
 {
     let me = ModelRef::of(user);
     let slot = slot()?;
-    let snapshot = slot.0.read().unwrap_or_else(PoisonError::into_inner).clone()?;
+    let snapshot = slot.snapshot()?;
     if snapshot.holder.model.kind != me.kind || key_of(&me).ok()? != snapshot.key {
         return None;
     }

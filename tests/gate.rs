@@ -201,6 +201,28 @@ async fn a_write_in_the_request_refreshes_the_snapshot(app: Application) -> lara
 }
 
 #[laravel::test(app = common::create)]
+async fn a_rolled_back_grant_never_stays_in_the_snapshot(app: Application) -> laravel::Result<()> {
+    let Fixture { user, .. } = seed().await?;
+    app.get("/before-rolled-back/posts.view")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("none none db=false");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
+async fn a_committed_grant_reaches_the_snapshot(app: Application) -> laravel::Result<()> {
+    let Fixture { user, .. } = seed().await?;
+    app.get("/before-committed/posts.view")
+        .acting_as(&user)
+        .await
+        .assert_ok()
+        .assert_see("none allow");
+    Ok(())
+}
+
+#[laravel::test(app = common::create)]
 async fn the_snapshot_never_reaches_a_task_the_request_spawns(app: Application) -> laravel::Result<()> {
     let Fixture { user, .. } = seed().await?;
     user.give_permission_to(["reports.export"]).await?;
