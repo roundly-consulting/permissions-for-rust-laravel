@@ -1,62 +1,35 @@
 //! The README's usage example, run as written.
 
-use std::sync::Arc;
+mod common;
 
+use common::at;
 use laravel::testing::prelude::*;
-use package_template_for_rust_laravel::{
-    PackageTemplateApi, PackageTemplateFake, PackageTemplateServiceProvider, package_template,
-};
-use package_toolkit_for_rust_laravel::locale;
+use laravel::time::SignedDuration;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+use permissions_for_rust_laravel::{HasRoles, permissions};
 
-fn create() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider).create()
-}
-
-fn create_repeating() -> Application {
-    testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "2")])
-        .create()
-}
-
-#[laravel::test(app = create)]
+#[laravel::test(app = common::create_assignments)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada!");
+    app.travel_to(at("2026-11-09 12:00:00"));
+    let user = common::user("ada").await?;
+    let project = common::project("A", None).await?;
+    let next_week = laravel::now().timestamp() + SignedDuration::from_hours(7 * 24);
 
-    locale::set("sk");
-    assert_eq!(package_template().await?.greet("Ada").await?, "Ahoj, Ada!");
+    let api = permissions().await?;
+    api.permission("posts.edit").await?;
+    api.role("editor").await?.give_permission_to(["posts.edit"]).await?;
+
+    user.assign_role(["editor"]).await?;
+    assert!(user.has_role(["editor"]).await?);
+    assert!(user.has_permission_to("posts.edit").await?);
+
+    user.grants()
+        .in_model(&project)
+        .until(next_week)
+        .assign_role(["editor"])
+        .await?;
+    assert!(user.has_permission_in(ModelRef::of(&project), "posts.edit").await?);
+
+    app.get("/before/posts.edit").acting_as(&user).await.assert_see("allow");
     Ok(())
-}
-
-#[laravel::test(app = create_repeating)]
-async fn the_greeting_repeats_as_configured(app: Application) -> laravel::Result<()> {
-    let _ = &app;
-    assert_eq!(package_template().await?.greet("Ada").await?, "Hello, Ada! Hello, Ada!");
-    Ok(())
-}
-
-#[laravel::test(app = create)]
-async fn the_fake_records_calls(app: Application) -> laravel::Result<()> {
-    let fake = Arc::new(PackageTemplateFake::default());
-    app.swap_as(fake.clone() as Arc<dyn PackageTemplateApi>);
-    fake.assert_nothing_greeted();
-
-    assert_eq!(package_template().await?.greet("Ada").await?, "greeted Ada");
-    fake.assert_greeted("Ada");
-    assert_eq!(fake.greeted(), vec!["Ada".to_owned()]);
-    Ok(())
-}
-
-#[test]
-#[should_panic(expected = "wasn't greeted")]
-fn the_fake_fails_on_a_missing_call() {
-    PackageTemplateFake::default().assert_greeted("Ada");
-}
-
-#[test]
-#[should_panic(expected = "PACKAGE_TEMPLATE_REPEAT")]
-fn an_out_of_range_setting_stops_the_app() {
-    let _ = testing_for_rust_laravel::app::configure(env!("CARGO_MANIFEST_DIR"), PackageTemplateServiceProvider)
-        .with_envs([("PACKAGE_TEMPLATE_REPEAT", "9")])
-        .create();
 }

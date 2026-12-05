@@ -1,7 +1,22 @@
 # Changelog
 
-All notable changes to `package-template-for-rust-laravel` are documented in this file. The format follows
+All notable changes to `permissions-for-rust-laravel` are documented in this file. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
 ## Unreleased
+
+### Added
+
+- The Rust twin of `permissions-for-laravel` 2.1: the same seven tables, verdicts, fingerprints and
+  messages, pinned by the PHP twin's contract fixtures.
+- Roles and direct permissions on host models (`HasRoles`, `HasPermissions`), the `with_role` /
+  `with_role_in` query conditions, and permissions on roles.
+- The cached permission catalog, invalidated after every role or permission write commits.
+- Opt-in scoped and time-boxed assignments (`PERMISSIONS_ASSIGNMENTS`), tenant-owned roles and a
+  role-owner resolver, `forget_scope`, `prune_expired` and `prune_orphans`.
+- Policy helpers: `gate::before` for a policy's synchronous `before` (behind the
+  `LoadPermissions` middleware), and the live `gate::check` / `gate::check_in`.
+- `EnsurePermission` route middleware, optionally scoped to a route parameter.
+- `permissions:cache-reset`, `permissions:prune-orphans` and `permissions:prune-expired`.
+- `PermissionsFake`, a recording test double.

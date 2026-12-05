@@ -1,39 +1,73 @@
-//! Package Template for Laravel Rust.
+//! Roles and permissions for Laravel Rust: an additive grant registry with scoped and time-boxed
+//! assignments, tenant-owned roles, a cached permission catalog and policy helpers. The Rust twin
+//! of `permissions-for-laravel`: the same tables, the same verdicts.
 //!
 //! The public API comes in three layers that run the same code:
 //!
-//! - [`package_template()`]: the facade stand-in, resolving the [`PackageTemplateApi`] contract
-//!   from the container (a test can swap in [`PackageTemplateFake`]);
-//! - [`PackageTemplateManager`]: the contract's implementation, for dependency injection;
+//! - [`permissions()`]: the facade stand-in, resolving the [`PermissionsApi`] contract from the
+//!   container (a test can swap in [`PermissionsFake`]), with the handles [`grants`], [`owner`]
+//!   and [`scope`];
+//! - [`PermissionsManager`]: the contract's implementation, for dependency injection;
 //! - [`actions`]: the use cases themselves.
 //!
-//! Register [`PackageTemplateServiceProvider`] in your application:
+//! Host models get the PHP traits' methods with `impl HasRoles for User {}`. Roles and
+//! permissions sit on top of `#[policy]`: call [`gate::before`] from a policy's `before`, or
+//! [`gate::check`] from an async ability method.
 //!
 //! ```ignore
 //! Application::configure().with_providers(|providers| {
-//!     providers.add(package_template_for_rust_laravel::PackageTemplateServiceProvider);
+//!     providers.add(PermissionsServiceProvider::new().with_morph::<User>());
 //! });
 //! ```
 
 use laravel::container::Inject;
 
 pub mod actions;
+mod commands;
 mod config;
 mod contract;
+pub mod data;
+mod enums;
+mod error;
 mod fake;
+pub mod gate;
+mod handle;
 mod manager;
+mod middleware;
+mod models;
 mod provider;
+mod support;
+mod traits;
 
-pub use config::PackageTemplateConfig;
-pub use contract::PackageTemplateApi;
-pub use fake::PackageTemplateFake;
-pub use manager::PackageTemplateManager;
-pub use provider::PackageTemplateServiceProvider;
-
-/// The translation namespace: `package-template::messages.greeting`.
-pub const NAMESPACE: &str = "package-template";
+pub use config::{Flag, PermissionsConfig};
+pub use contract::PermissionsApi;
+pub use data::{Assignment, AssignmentContext, CatalogEntry, Holder, HolderKind, PermissionArg, RoleArg, SyncResult};
+pub use enums::{AssignmentKind, GrantMode};
+pub use error::{PermissionsError, Result};
+pub use fake::{PermissionsFake, Recorded, RecordedCall};
+pub use handle::{HolderGrants, OwnedRoles, PermissionScope, Scopes, grants, model_ref, owner, scope};
+pub use manager::PermissionsManager;
+pub use middleware::{EnsurePermission, LoadPermissions};
+pub use models::{Permission, PermissionAssignment, PermissionFactory, Role, RoleAssignment, RoleFactory};
+pub use provider::PermissionsServiceProvider;
+pub use support::morphs::{MorphTables, register_morph};
+pub use support::resolvers::{
+    RoleOwnerFuture, RoleOwnerResolver, ScopeResolver, ScopeResolvers, role_owner_resolver, scope_resolver,
+};
+pub use traits::{HasPermissions, HasRoles};
 
 /// The package's API, as registered in the container: the manager, or a fake in tests.
-pub async fn package_template() -> laravel::Result<Inject<dyn PackageTemplateApi>> {
-    laravel::resolve::<dyn PackageTemplateApi>().await
+///
+/// # Errors
+///
+/// Outside an application, or when the provider isn't registered.
+pub async fn permissions() -> laravel::Result<Inject<dyn PermissionsApi>> {
+    support::inside()?;
+    laravel::resolve::<dyn PermissionsApi>().await
+}
+
+/// The values of a field-less enum, as names for [`PermissionsApi::sync_from`] (the PHP
+/// `syncFrom(MyEnum::class)`): each case's `#[helpers(value)]` or serde name.
+pub fn enum_names<E: enums_for_rust_laravel::Helpers>() -> Vec<String> {
+    E::values().iter().map(ToString::to_string).collect()
 }
