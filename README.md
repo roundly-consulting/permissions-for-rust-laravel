@@ -30,7 +30,14 @@ Requires Rust 1.99 and Laravel Rust 0.2.
 
 ```bash
 cargo add permissions-for-rust-laravel
+cargo add translatable-for-rust-laravel   # its provider: descriptions are translatable
+cargo add package-toolkit-for-rust-laravel   # ModelRef in the docs' samples
+cargo add enums-for-rust-laravel   # only for the Helpers derive on permission enums
 ```
+
+The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
+docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
+`database-sqlite`) completes the build.
 
 ## Usage
 
