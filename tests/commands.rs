@@ -47,6 +47,21 @@ async fn prune_orphans_drops_the_rows_of_deleted_holders(app: Application) -> la
     Ok(())
 }
 
+#[laravel::test(app = common::create_users_only)]
+async fn prune_orphans_reports_the_morphs_it_kept(app: Application) -> laravel::Result<()> {
+    permissions().await?.role("editor").await?;
+    let user = common::user("ada").await?;
+    let project = common::project("A", None).await?;
+    user.grants().in_model(&project).assign_role(["editor"]).await?;
+    app.command("permissions:prune-orphans")
+        .await
+        .assert_successful()
+        .assert_error_output_contains("Pruned 0 orphaned authorization row(s).")
+        .assert_error_output_contains("Kept 1 row(s) of unregistered morph(s): project (1).");
+    assert_eq!(db::table("role_assignments").count().await?, 1);
+    Ok(())
+}
+
 async fn seed_expiring() -> laravel::Result<()> {
     let api = permissions().await?;
     api.permission("reports.export").await?;

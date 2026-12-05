@@ -256,6 +256,34 @@ impl SyncResult {
     }
 }
 
+/// What [`prune_orphans`](crate::PermissionsApi::prune_orphans) did: the orphaned rows it
+/// deleted, and the rows it kept because their morph has no registered table.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct PrunedOrphans {
+    /// Rows deleted: their holder, scope or owner no longer exists.
+    pub deleted: u64,
+    /// Rows kept because nothing registered their morph name (see
+    /// [`register_morph`](crate::register_morph)), by morph name, sorted.
+    pub skipped: Vec<SkippedMorph>,
+}
+
+impl PrunedOrphans {
+    /// How many rows were kept for an unregistered morph.
+    pub fn skipped_rows(&self) -> u64 {
+        self.skipped.iter().map(|morph| morph.rows).sum()
+    }
+}
+
+/// A morph name [`prune_orphans`](crate::PermissionsApi::prune_orphans) can't map to a table, so
+/// its rows stay.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SkippedMorph {
+    /// The morph name stored in the `*_type` column.
+    pub morph: String,
+    /// How many rows carry it, across the pruned tables and columns.
+    pub rows: u64,
+}
+
 /// One row of the cached permission catalog: `id` and `name` only.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, serde::Deserialize)]
 pub struct CatalogEntry {

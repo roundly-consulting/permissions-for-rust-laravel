@@ -8,7 +8,7 @@ use laravel::db::{self, col, values};
 use laravel::model::Model;
 use laravel::testing::prelude::*;
 use laravel::time::SignedDuration;
-use permissions_for_rust_laravel::{HasRoles, Role, owner, permissions, register_morph};
+use permissions_for_rust_laravel::{HasRoles, Role, SkippedMorph, owner, permissions, register_morph};
 
 async fn seed() -> laravel::Result<(User, Project, Tenant)> {
     let api = permissions().await?;
@@ -85,7 +85,7 @@ async fn pruning_drops_assignments_of_dead_holders_and_scopes_and_roles_of_dead_
     dead_project.delete().await?;
     dead_tenant.delete().await?;
 
-    assert_eq!(permissions().await?.prune_orphans().await?, 3);
+    assert_eq!(permissions().await?.prune_orphans().await?.deleted, 3);
     assert_eq!(count("role_assignments").await?, 2);
     assert_eq!(count("permission_assignments").await?, 0);
     assert_eq!(Role::query().filter(Role::name.eq("reviewer")).count().await?, 1);
@@ -93,22 +93,53 @@ async fn pruning_drops_assignments_of_dead_holders_and_scopes_and_roles_of_dead_
 }
 
 #[laravel::test(app = common::create_assignments)]
-async fn pruning_drops_rows_whose_type_is_not_registered(app: Application) -> laravel::Result<()> {
+async fn pruning_keeps_rows_whose_type_is_not_registered(app: Application) -> laravel::Result<()> {
     let _ = &app;
     let (user, project, _) = seed().await?;
     user.grants().in_model(&project).assign_role(["editor"]).await?;
     db::table("role_assignments")
         .update(values! { scope_type: "App\\Models\\Gone" })
         .await?;
-    assert_eq!(permissions().await?.prune_orphans().await?, 1);
+    let pruned = permissions().await?.prune_orphans().await?;
+    assert_eq!(pruned.deleted, 0);
+    assert_eq!(
+        pruned.skipped,
+        [SkippedMorph {
+            morph: "App\\Models\\Gone".to_owned(),
+            rows: 1
+        }]
+    );
+    assert_eq!(count("role_assignments").await?, 1);
 
     user.assign_role(["editor"]).await?;
     let role = permissions().await?.find_role("editor").await?.expect("the role");
     db::table("model_roles")
         .insert(values! { role_id: role.id, model_type: "App\\Models\\Ghost", model_id: 1_i64 })
         .await?;
-    assert_eq!(permissions().await?.prune_orphans().await?, 1);
-    assert_eq!(count("model_roles").await?, 1);
+    let pruned = permissions().await?.prune_orphans().await?;
+    assert_eq!(pruned.skipped_rows(), 2);
+    assert_eq!(count("model_roles").await?, 2);
+    Ok(())
+}
+
+#[laravel::test(app = common::create_users_only)]
+async fn pruning_with_only_users_registered_keeps_scoped_and_owned_rows(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let (user, project, tenant) = seed().await?;
+    user.grants().in_model(&project).assign_role(["editor"]).await?;
+    owner(of(&tenant))?.role("reviewer").await?;
+    let gone = common::user("gone").await?;
+    gone.grants().in_model(&project).assign_role(["editor"]).await?;
+    gone.delete().await?;
+
+    let pruned = permissions().await?.prune_orphans().await?;
+    assert_eq!(pruned.deleted, 1);
+    let skipped: Vec<(&str, u64)> = pruned.skipped.iter().map(|m| (m.morph.as_str(), m.rows)).collect();
+    assert_eq!(skipped, [("project", 1), ("tenant", 1)]);
+    // The dead user's assignment goes; the project scope and the tenant owner are unregistered,
+    // so the living user's assignment and the tenant's role stay.
+    assert_eq!(count("role_assignments").await?, 1);
+    assert_eq!(Role::query().filter(Role::name.eq("reviewer")).count().await?, 1);
     Ok(())
 }
 
@@ -121,7 +152,7 @@ async fn pruning_keeps_the_grants_of_living_holders(app: Application) -> laravel
     gone.assign_role(["editor"]).await?;
     gone.give_permission_to(["posts.edit"]).await?;
     db::table("users").filter(col("id").eq(gone.id)).delete().await?;
-    assert_eq!(permissions().await?.prune_orphans().await?, 2);
+    assert_eq!(permissions().await?.prune_orphans().await?.deleted, 2);
     let holders: Vec<i64> = db::table("model_roles").pluck("model_id").await?;
     assert_eq!(holders, [kept.id]);
     assert_eq!(count("model_permissions").await?, 0);
@@ -145,7 +176,7 @@ async fn a_morph_registered_at_runtime_counts_as_living(app: Application) -> lar
     let squad = laravel::model::create!(Squad { name: "s".to_owned() }).await?;
     user.grants().in_model(&squad).assign_role(["editor"]).await?;
     register_morph::<Squad>().await?;
-    assert_eq!(permissions().await?.prune_orphans().await?, 0);
+    assert_eq!(permissions().await?.prune_orphans().await?.deleted, 0);
     assert_eq!(Squad::META.morph, "squad");
     Ok(())
 }

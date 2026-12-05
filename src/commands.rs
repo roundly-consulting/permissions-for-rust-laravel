@@ -16,8 +16,20 @@ pub async fn cache_reset(console: &mut Console) -> laravel::Result<u8> {
 /// Delete role/permission pivot rows whose holder model no longer exists.
 #[command("permissions:prune-orphans")]
 pub async fn prune_orphans(console: &mut Console) -> laravel::Result<u8> {
-    let deleted = permissions().await?.prune_orphans().await?;
-    console.info(format!("Pruned {deleted} orphaned authorization row(s)."));
+    let pruned = permissions().await?.prune_orphans().await?;
+    console.info(format!("Pruned {} orphaned authorization row(s).", pruned.deleted));
+    if !pruned.skipped.is_empty() {
+        let morphs = pruned
+            .skipped
+            .iter()
+            .map(|morph| format!("{} ({})", morph.morph, morph.rows))
+            .collect::<Vec<_>>()
+            .join(", ");
+        console.warn(format!(
+            "Kept {} row(s) of unregistered morph(s): {morphs}. Register their models with `with_morph` to prune them.",
+            pruned.skipped_rows()
+        ));
+    }
     Ok(0)
 }
 

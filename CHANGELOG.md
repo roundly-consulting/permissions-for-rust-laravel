@@ -20,3 +20,13 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 - `EnsurePermission` route middleware, optionally scoped to a route parameter.
 - `permissions:cache-reset`, `permissions:prune-orphans` and `permissions:prune-expired`.
 - `PermissionsFake`, a recording test double.
+
+### Changed
+
+- `prune_orphans` returns `PrunedOrphans { deleted, skipped }`. Rows of a morph with no registered
+  table are kept and reported (also by `permissions:prune-orphans`), never deleted.
+
+### Fixed
+
+- A grant written inside a transaction that rolls back no longer stays in the `gate::before`
+  snapshot: a write clears it, and the commit re-takes it.

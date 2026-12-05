@@ -7,7 +7,7 @@ use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::contract::PermissionsApi;
-use crate::data::{AssignmentContext, CatalogEntry, Holder, PermissionArg, RoleArg, SyncResult};
+use crate::data::{AssignmentContext, CatalogEntry, Holder, PermissionArg, PrunedOrphans, RoleArg, SyncResult};
 use crate::enums::GrantMode;
 use crate::error::PermissionsError;
 use crate::manager::PermissionsManager;
@@ -519,7 +519,7 @@ impl PermissionsApi for PermissionsFake {
         Ok(result)
     }
 
-    async fn prune_orphans(&self) -> Result<u64, PermissionsError> {
+    async fn prune_orphans(&self) -> Result<PrunedOrphans, PermissionsError> {
         let pruned = self.manager.prune_orphans().await?;
         self.simple(Recorded::OrphansPruned, Vec::new(), None);
         Ok(pruned)

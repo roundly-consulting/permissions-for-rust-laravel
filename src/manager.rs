@@ -12,7 +12,7 @@ use crate::actions::{
 };
 use crate::config::PermissionsConfig;
 use crate::contract::PermissionsApi;
-use crate::data::{AssignmentContext, CatalogEntry, Holder, PermissionArg, RoleArg, SyncResult};
+use crate::data::{AssignmentContext, CatalogEntry, Holder, PermissionArg, PrunedOrphans, RoleArg, SyncResult};
 use crate::enums::GrantMode;
 use crate::error::{PermissionsError, Result};
 use crate::gate;
@@ -88,7 +88,7 @@ impl PermissionsApi for PermissionsManager {
         written(SyncFromEnum.execute(&names, &SyncTarget::Roles).await).await
     }
 
-    async fn prune_orphans(&self) -> Result<u64> {
+    async fn prune_orphans(&self) -> Result<PrunedOrphans> {
         written(PruneOrphans.execute().await).await
     }
 

@@ -41,7 +41,10 @@ mod traits;
 
 pub use config::{Flag, PermissionsConfig};
 pub use contract::PermissionsApi;
-pub use data::{Assignment, AssignmentContext, CatalogEntry, Holder, HolderKind, PermissionArg, RoleArg, SyncResult};
+pub use data::{
+    Assignment, AssignmentContext, CatalogEntry, Holder, HolderKind, PermissionArg, PrunedOrphans, RoleArg,
+    SkippedMorph, SyncResult,
+};
 pub use enums::{AssignmentKind, GrantMode};
 pub use error::{PermissionsError, Result};
 pub use fake::{PermissionsFake, Recorded, RecordedCall};

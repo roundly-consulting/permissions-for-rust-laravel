@@ -5,7 +5,7 @@ use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::async_trait;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
 
-use crate::data::{AssignmentContext, CatalogEntry, Holder, PermissionArg, RoleArg, SyncResult};
+use crate::data::{AssignmentContext, CatalogEntry, Holder, PermissionArg, PrunedOrphans, RoleArg, SyncResult};
 use crate::enums::GrantMode;
 use crate::error::PermissionsError;
 use crate::models::{Permission, Role};
@@ -81,12 +81,13 @@ pub trait PermissionsApi: Send + Sync {
     /// A database failure.
     async fn sync_roles_from(&self, names: Vec<String>) -> Result<SyncResult, PermissionsError>;
 
-    /// Deletes the grant rows whose holder (scope, role owner) no longer exists; how many went.
+    /// Deletes the grant rows whose holder (scope, role owner) no longer exists. Rows of a morph
+    /// with no registered table are kept and listed in [`PrunedOrphans::skipped`].
     ///
     /// # Errors
     ///
     /// A database failure.
-    async fn prune_orphans(&self) -> Result<u64, PermissionsError>;
+    async fn prune_orphans(&self) -> Result<PrunedOrphans, PermissionsError>;
 
     /// Deletes every assignment made in `scope` and every role it owns; how many rows went.
     /// Requires assignments on.
