@@ -11,8 +11,10 @@ use laravel::model::{create, model};
 use laravel::testing::prelude::*;
 use laravel::time::Timestamp;
 use package_toolkit_for_rust_laravel::reference::ModelRef;
+use package_toolkit_for_rust_laravel::reference::RefKey;
 use permissions_for_rust_laravel::{
-    EnsurePermission, HasPermissions, HasRoles, LoadPermissions, PermissionsServiceProvider, gate,
+    EnsurePermission, HasPermissions, HasRoles, HostKey, LoadPermissions, PermissionsServiceProvider, ScopeKey, gate,
+    host_key_type, scope_key_type,
 };
 
 laravel::db::migrations!(fn fixture_migrations = "tests/migrations");
@@ -22,7 +24,7 @@ pub const DIR: &str = env!("CARGO_MANIFEST_DIR");
 #[model(table = "users", morph = "user")]
 #[derive(Authenticatable)]
 pub struct User {
-    pub id: i64,
+    pub id: HostKey,
     #[default]
     #[auth(username)]
     pub name: String,
@@ -38,7 +40,7 @@ impl HasRoles for User {}
 
 #[model(table = "tenants", morph = "tenant")]
 pub struct Tenant {
-    pub id: i64,
+    pub id: ScopeKey,
     #[default]
     pub name: String,
     pub created_at: Option<Timestamp>,
@@ -50,17 +52,17 @@ impl HasPermissions for Tenant {}
 
 #[model(table = "projects", morph = "project")]
 pub struct Project {
-    pub id: i64,
+    pub id: ScopeKey,
     #[default]
     pub name: String,
-    pub tenant_id: Option<i64>,
+    pub tenant_id: Option<ScopeKey>,
     pub created_at: Option<Timestamp>,
     pub updated_at: Option<Timestamp>,
 }
 
 #[model(table = "teams", morph = "team")]
 pub struct Team {
-    pub id: i64,
+    pub id: ScopeKey,
     #[default]
     pub name: String,
     pub created_at: Option<Timestamp>,
@@ -91,6 +93,9 @@ pub fn configure_provider(envs: &[(&str, &str)], provider: PermissionsServicePro
             "DATABASE_URL".to_owned(),
             std::env::var("DATABASE_URL").unwrap_or_else(|_| "sqlite::memory:".to_owned()),
         ),
+        // The key types this build stores (the fixture models are keyed the same way).
+        ("PERMISSIONS_KEY_TYPE".to_owned(), host_key_type().to_owned()),
+        ("PERMISSIONS_SCOPE_KEY_TYPE".to_owned(), scope_key_type().to_owned()),
     ];
     all.extend(envs.iter().map(|(key, value)| ((*key).to_owned(), (*value).to_owned())));
     testing_for_rust_laravel::app::configure(DIR, provider)
@@ -273,7 +278,7 @@ pub async fn team(name: &str) -> laravel::Result<Team> {
 
 pub fn of<M>(model: &M) -> ModelRef
 where
-    M: laravel::model::Model<Key = i64>,
+    M: laravel::model::Model<Key: Into<RefKey>>,
 {
     ModelRef::of(model)
 }

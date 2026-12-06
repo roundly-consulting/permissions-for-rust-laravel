@@ -41,6 +41,7 @@ use crate::config::PermissionsConfig;
 use crate::data::{Holder, HolderKind};
 use crate::error::{PermissionsError, Result};
 use crate::handle::PermissionScope;
+use crate::keys::HostKey;
 use crate::support::catalog;
 use crate::support::grants::GrantSet;
 use crate::support::keys::{ScopeRef, key_of, scopes_of};
@@ -51,7 +52,7 @@ use crate::traits::HasRoles;
 /// What `before` answers from: the user, the catalog and the user's grants.
 struct Snapshot {
     holder: Holder,
-    key: i64,
+    key: HostKey,
     catalog: HashSet<String>,
     grants: GrantSet,
     scope: Option<ScopeResolver>,

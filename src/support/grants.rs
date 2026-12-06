@@ -13,8 +13,9 @@ use crate::config::PermissionsConfig;
 use crate::data::{Assignment, Holder, HolderKind, PermissionArg, RoleArg};
 use crate::enums::AssignmentKind;
 use crate::error::{PermissionsError, Result};
+use crate::keys::HostKey;
 use crate::models::{Permission, PermissionAssignment, Role, RoleAssignment};
-use crate::support::keys::{ScopeRef, key_of};
+use crate::support::keys::{HolderKey, ScopeRef, key_of};
 use crate::support::time::from_wall;
 
 /// The 2.0 holder ↔ role pivot.
@@ -25,16 +26,24 @@ pub(crate) const MODEL_PERMISSIONS: &str = "model_permissions";
 pub(crate) const PERMISSION_ROLE: &str = "permission_role";
 
 /// The holder's key, refusing a holder that can't hold roles.
-pub(crate) fn roles_of(holder: &Holder) -> Result<i64> {
+pub(crate) fn roles_of(holder: &Holder) -> Result<HostKey> {
     if !holder.holds_roles() {
         return Err(cannot_hold(holder, "roles", "HasRoles"));
     }
     key_of(&holder.model)
 }
 
-/// The holder's key, for a holder of direct permissions (every kind).
-pub(crate) fn permissions_of(holder: &Holder) -> Result<i64> {
-    key_of(&holder.model)
+/// The holder's key, for a holder of direct permissions (every kind): a role's own integer id,
+/// or a host model's key.
+pub(crate) fn permissions_of(holder: &Holder) -> Result<HolderKey> {
+    match holder.kind {
+        HolderKind::Role => holder
+            .model
+            .int_key()
+            .map(HolderKey::Role)
+            .ok_or_else(|| PermissionsError::UnsupportedKey(holder.model.clone())),
+        HolderKind::Roles | HolderKind::Permissions => key_of(&holder.model).map(HolderKey::Model),
+    }
 }
 
 pub(crate) fn cannot_hold(holder: &Holder, what: &'static str, with: &'static str) -> PermissionsError {
@@ -192,16 +201,16 @@ struct Link {
 }
 
 /// The keys of the holder's 2.0 direct permissions (a role's own, for a role holder).
-async fn direct_permission_ids(holder: &Holder, morph: &str, key: i64) -> Result<Vec<i64>> {
-    let ids = match holder.kind {
-        HolderKind::Role => {
+async fn direct_permission_ids(morph: &str, key: HolderKey) -> Result<Vec<i64>> {
+    let ids = match key {
+        HolderKey::Role(key) => {
             db::table(PERMISSION_ROLE)
                 .filter(col("role_id").eq(key))
                 .order_by(col("permission_id").asc())
                 .pluck("permission_id")
                 .await?
         }
-        HolderKind::Roles | HolderKind::Permissions => {
+        HolderKey::Model(key) => {
             db::table(MODEL_PERMISSIONS)
                 .filter(col("model_type").eq(morph.to_owned()))
                 .filter(col("model_id").eq(key))
@@ -216,7 +225,7 @@ async fn direct_permission_ids(holder: &Holder, morph: &str, key: i64) -> Result
 /// The holder's assignment rows (none while assignments are off).
 async fn assignment_rows(
     morph: &str,
-    key: i64,
+    key: HostKey,
     config: &PermissionsConfig,
 ) -> Result<(Vec<RoleAssignment>, Vec<PermissionAssignment>)> {
     if !config.assignments_enabled() {
@@ -263,7 +272,6 @@ impl GrantSet {
     /// Loads every grant of the holder.
     pub(crate) async fn load(holder: &Holder, config: &PermissionsConfig) -> Result<Self> {
         crate::support::inside()?;
-        let key = key_of(&holder.model)?;
         let morph = holder.model.kind.clone();
 
         let mut set = Self {
@@ -274,7 +282,7 @@ impl GrantSet {
             rows: Vec::new(),
         };
 
-        let direct_ids = direct_permission_ids(holder, &morph, key).await?;
+        let direct_ids = direct_permission_ids(&morph, permissions_of(holder)?).await?;
         let direct_names = permission_names(&direct_ids).await?;
         set.legacy_direct = direct_ids
             .iter()
@@ -284,6 +292,7 @@ impl GrantSet {
         if !holder.holds_roles() {
             return Ok(set);
         }
+        let key = roles_of(holder)?;
 
         let role_ids: Vec<i64> = db::table(MODEL_ROLES)
             .filter(col("model_type").eq(morph.clone()))

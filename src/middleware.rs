@@ -7,7 +7,9 @@ use std::marker::PhantomData;
 use laravel::auth::Authenticatable;
 use laravel::http::{Middleware, Next, Request, Response};
 use laravel::model::Model;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, parse_int_key};
+use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+
+use crate::keys::{self, ScopeKey};
 
 use crate::error::PermissionsError;
 use crate::gate;
@@ -64,7 +66,7 @@ where
     }
 }
 
-type Finder = fn(i64) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<Option<ModelRef>>> + Send>>;
+type Finder = fn(ScopeKey) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<Option<ModelRef>>> + Send>>;
 
 /// Lets a request through only when the signed-in user holds a permission, optionally inside
 /// the model a route parameter names (`403` otherwise, also for guests).
@@ -76,8 +78,9 @@ type Finder = fn(i64) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<O
 ///     .middleware(EnsurePermission::<User>::new("posts.view").in_route::<Project>("project"));
 /// ```
 ///
-/// The route parameter must be the model's key in its canonical integer form: `05` or `+5`
-/// never alias the model `5` (`404`, as an unknown key). A route without the parameter fails
+/// The route parameter must be the model's key ([`ScopeKey`]) in its canonical form: `05` or
+/// `+5` never alias the model `5`, an upper-case UUID or a lower-case ULID never alias the stored
+/// one (`404`, as an unknown key). A route without the parameter fails
 /// with [`PermissionsError::MissingScopeParameter`].
 pub struct EnsurePermission<U> {
     permission: String,
@@ -99,17 +102,17 @@ impl<U> EnsurePermission<U> {
     #[must_use]
     pub fn in_route<M>(mut self, parameter: impl Into<String>) -> Self
     where
-        M: Model<Key = i64>,
+        M: Model<Key = ScopeKey>,
     {
-        fn find<M: Model<Key = i64>>(
-            id: i64,
+        fn find<M: Model<Key = ScopeKey>>(
+            id: ScopeKey,
         ) -> std::pin::Pin<Box<dyn Future<Output = laravel::Result<Option<ModelRef>>> + Send>> {
             Box::pin(async move {
                 let found = laravel::db::table(M::META.table)
                     .filter(laravel::db::col(M::META.key.name()).eq(id))
                     .exists()
                     .await?;
-                Ok(found.then(|| ModelRef::new(M::META.morph, id)))
+                Ok(found.then(|| ModelRef::new(M::META.morph, keys::to_ref(&id, keys::scope_key_type()))))
             })
         }
         self.scope = Some((parameter.into(), find::<M>));
@@ -151,7 +154,7 @@ where
             let Some(value) = request.route(parameter) else {
                 return Err(PermissionsError::MissingScopeParameter(parameter.clone()).into());
             };
-            let Some(id) = parse_int_key(value) else {
+            let Some(id) = keys::scope(&RefKey::String(value.to_owned())) else {
                 return Err(laravel::abort(404));
             };
             let Some(scope) = find(id).await? else {

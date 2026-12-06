@@ -10,7 +10,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.string("model_type");
             // The PHP `ownerKey('model_id', bigint, index: false)`: the composite index below is
             // the one the morph lookups use.
+            // `PERMISSIONS_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the holder column.
+            #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
             table.big_integer("model_id").unsigned();
+            #[cfg(feature = "uuid-keys")]
+            table.uuid("model_id");
+            #[cfg(feature = "ulid-keys")]
+            table.ulid("model_id");
             table.index(["model_id", "model_type"]);
             table.primary(["role_id", "model_id", "model_type"]);
         })

@@ -18,8 +18,10 @@ pub struct PermissionsConfig {
     #[env("PERMISSIONS_RUN_MIGRATIONS", default = true)]
     pub run_migrations: bool,
 
-    /// The key type of the models that hold roles and permissions (`PERMISSIONS_KEY_TYPE`). Only
-    /// `bigint` is supported: the key columns are typed at compile time in Laravel Rust.
+    /// The key type of the models that hold roles and permissions (`PERMISSIONS_KEY_TYPE`):
+    /// `bigint`, `uuid` or `ulid`. The key columns are typed at compile time, so it must be the
+    /// type this build stores ([`host_key_type`](crate::host_key_type)): `uuid` and `ulid` need the
+    /// `uuid-keys` / `ulid-keys` feature.
     #[env("PERMISSIONS_KEY_TYPE", default = "bigint")]
     pub key_type: String,
 
@@ -35,7 +37,9 @@ pub struct PermissionsConfig {
     pub assignments: Flag,
 
     /// The key type of scope and role-owner models (`PERMISSIONS_SCOPE_KEY_TYPE`); unset reads
-    /// as `key_type`. Only `bigint` is supported.
+    /// as `key_type`. It must be the type this build stores
+    /// ([`scope_key_type`](crate::scope_key_type)): `uuid` and `ulid` need the `uuid-scope-keys` /
+    /// `ulid-scope-keys` feature.
     #[env("PERMISSIONS_SCOPE_KEY_TYPE", default = "")]
     pub scope_key_type: String,
 
@@ -75,16 +79,21 @@ impl PermissionsConfig {
     ///
     /// # Errors
     ///
-    /// The first problem: an unsupported key type or a cache lifetime under one second.
+    /// The first problem: a key type other than the one this build stores (for the holders or
+    /// the scopes) or a cache lifetime under one second.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ensure_one_of("permissions.key_type", self.key_type(), &["bigint"])
-            .map_err(|_| unsupported_key("permissions.key_type", self.key_type()))?;
-        ensure_one_of(
+        compiled_key_type(
+            "permissions.key_type",
+            &self.key_type(),
+            crate::keys::host_key_type(),
+            "uuid-keys` or `ulid-keys",
+        )?;
+        compiled_key_type(
             "permissions.assignments.scope_key_type",
-            self.scope_key_type(),
-            &["bigint"],
-        )
-        .map_err(|_| unsupported_key("permissions.assignments.scope_key_type", self.scope_key_type()))?;
+            &self.scope_key_type(),
+            crate::keys::scope_key_type(),
+            "uuid-scope-keys` or `ulid-scope-keys",
+        )?;
         if self.cache_ttl < 1 {
             return Err(ConfigError::invalid(
                 "permissions.cache.ttl",
@@ -95,19 +104,19 @@ impl PermissionsConfig {
         Ok(())
     }
 
-    /// The holder key type; blank reads as `bigint`.
-    pub fn key_type(&self) -> &str {
+    /// The holder key type, lower-cased; blank reads as `bigint`.
+    pub fn key_type(&self) -> String {
         match self.key_type.trim() {
-            "" => "bigint",
-            key => key,
+            "" => "bigint".to_owned(),
+            key => key.to_ascii_lowercase(),
         }
     }
 
-    /// The scope key type; blank reads as [`key_type`](Self::key_type).
-    pub fn scope_key_type(&self) -> &str {
+    /// The scope key type, lower-cased; blank reads as [`key_type`](Self::key_type).
+    pub fn scope_key_type(&self) -> String {
         match self.scope_key_type.trim() {
             "" => self.key_type(),
-            key => key,
+            key => key.to_ascii_lowercase(),
         }
     }
 
@@ -138,12 +147,17 @@ impl PermissionsConfig {
     }
 }
 
-fn unsupported_key(key: &str, value: &str) -> ConfigError {
-    ConfigError::invalid(
-        key,
-        value,
-        "expected bigint: uuid and ulid keys are not supported by the Rust twin yet",
-    )
+/// `value` is a key type, and the one this build stores.
+fn compiled_key_type(key: &str, value: &str, compiled: &str, features: &str) -> Result<(), ConfigError> {
+    ensure_one_of(key, value, &["bigint", "uuid", "ulid"])?;
+    if value != compiled {
+        return Err(ConfigError::invalid(
+            key,
+            value,
+            format!("expected {compiled}, the type this build stores (enable the `{features}` feature for another)"),
+        ));
+    }
+    Ok(())
 }
 
 /// A boolean setting with the PHP twin's spellings: `true`/`1`/`yes`/`on` and

@@ -1,6 +1,14 @@
 //! The 2.0 grants (assignments off): roles, direct permissions, the role query condition and
 //! the holder boundaries (the PHP `HasRolesTest`, `HasPermissionsTest`, `HolderGrantsTest`).
 
+// Integer-keyed fixtures and PHP vectors: string-key builds run `string_keys.rs`.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
+
 mod common;
 
 use common::{Tenant, User, of};

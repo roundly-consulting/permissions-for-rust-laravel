@@ -6,6 +6,7 @@ use laravel::time::Timestamp;
 
 use crate::data::{AssignmentContext, Holder};
 use crate::error::{PermissionsError, Result};
+use crate::keys::HostKey;
 use crate::support::fingerprint::fingerprint;
 use crate::support::keys::ScopeRef;
 use crate::support::time::{now, wall, whole_seconds};
@@ -46,7 +47,7 @@ pub(crate) fn normalize(context: AssignmentContext) -> AssignmentContext {
 }
 
 /// The holder's rows of one table.
-pub(crate) fn of_holder(table: &'static str, holder: &Holder, key: i64) -> Builder {
+pub(crate) fn of_holder(table: &'static str, holder: &Holder, key: HostKey) -> Builder {
     db::table(table)
         .filter(col("model_type").eq(holder.model.kind.clone()))
         .filter(col("model_id").eq(key))
@@ -67,7 +68,7 @@ pub(crate) fn in_scope(query: Builder, scope: Option<&ScopeRef>) -> Builder {
 /// One row per grant, with its fingerprint.
 pub(crate) fn build(
     holder: &Holder,
-    key: i64,
+    key: HostKey,
     column: &'static str,
     grants: &[i64],
     scope: Option<&ScopeRef>,
@@ -105,9 +106,9 @@ pub(crate) fn build(
 /// Serializes concurrent authoritative writes for one holder: a row lock on the holder itself,
 /// held to the end of the surrounding transaction (nothing on SQLite, which serializes writers
 /// anyway). A holder known only by reference has no table to lock.
-pub(crate) async fn lock_holder(holder: &Holder, key: i64) -> Result<()> {
+pub(crate) async fn lock_holder(holder: &Holder, key: HostKey) -> Result<()> {
     if let Some((table, column)) = holder.table() {
-        let _: Vec<i64> = db::table(table)
+        let _: Vec<HostKey> = db::table(table)
             .filter(col(column).eq(key))
             .lock_for_update()
             .pluck(column)

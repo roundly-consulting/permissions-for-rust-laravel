@@ -20,6 +20,9 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 - `EnsurePermission` route middleware, optionally scoped to a route parameter.
 - `permissions:cache-reset`, `permissions:prune-orphans` and `permissions:prune-expired`.
 - `PermissionsFake`, a recording test double.
+- UUID and ULID keys, as PHP's `key_type` and `assignments.scope_key_type`: the `uuid-keys` /
+  `ulid-keys` features key holders (`HostKey`), `uuid-scope-keys` / `ulid-scope-keys` key scopes and
+  role owners (`ScopeKey`). A setting other than the build's type stops the boot.
 
 ### Changed
 

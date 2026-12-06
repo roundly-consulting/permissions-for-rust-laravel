@@ -5,7 +5,7 @@ use crate::data::{Holder, PermissionArg};
 use crate::enums::GrantMode;
 use crate::error::{PermissionsError, Result};
 use crate::support::catalog;
-use crate::support::grants::{permissions_of, resolve_permissions};
+use crate::support::grants::{permissions_of, resolve_permissions, roles_of};
 use crate::support::pivot::Pivot;
 use crate::support::rows::{PERMISSION_ASSIGNMENTS, in_scope, of_holder};
 
@@ -27,6 +27,8 @@ impl GrantPermissions {
         let ids = resolve_permissions(permissions).await?;
         let pivot = Pivot::permissions(holder, key);
         let clears_assignments = mode.detaches() && config.assignments_enabled() && holder.holds_roles();
+        // The holder's own key: assignment rows belong to role holders only.
+        let assigned = clears_assignments.then(|| roles_of(holder)).transpose()?;
         // One transaction, so a concurrent check never sees the empty mid-sync set.
         db::transaction(async |_| {
             if mode.detaches() {
@@ -34,7 +36,7 @@ impl GrantPermissions {
             } else {
                 pivot.attach(&ids).await?;
             }
-            if clears_assignments {
+            if let Some(key) = assigned {
                 in_scope(of_holder(PERMISSION_ASSIGNMENTS, holder, key), None)
                     .delete()
                     .await?;

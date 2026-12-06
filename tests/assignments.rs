@@ -1,6 +1,14 @@
 //! Scoped and time-boxed assignments (the PHP `ScopedAssignmentsTest`,
 //! `TimeBoxedAssignmentsTest` and `FlagOffTest`).
 
+// Integer-keyed fixtures and PHP vectors: string-key builds run `string_keys.rs`.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
+
 mod common;
 
 use common::{Project, User, at, of};

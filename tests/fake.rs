@@ -1,5 +1,13 @@
 //! The recording fake (the PHP `FakeTest` and the fake cases of `FacadeAndFakeTest`).
 
+// Integer-keyed fixtures and PHP vectors: string-key builds run `string_keys.rs`.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
+
 mod common;
 
 use std::sync::Arc;

@@ -4,7 +4,7 @@ use crate::config::PermissionsConfig;
 use crate::data::{Holder, PermissionArg};
 use crate::error::{PermissionsError, Result};
 use crate::support::catalog;
-use crate::support::grants::{permissions_of, resolve_permissions};
+use crate::support::grants::{permissions_of, resolve_permissions, roles_of};
 use crate::support::pivot::Pivot;
 use crate::support::rows::{PERMISSION_ASSIGNMENTS, in_scope, of_holder};
 
@@ -25,9 +25,11 @@ impl RevokePermissions {
         let ids = resolve_permissions(permissions).await?;
         let pivot = Pivot::permissions(holder, key);
         let clears_assignments = config.assignments_enabled() && holder.holds_roles();
+        // The holder's own key: assignment rows belong to role holders only.
+        let assigned = clears_assignments.then(|| roles_of(holder)).transpose()?;
         db::transaction(async |_| {
             pivot.detach(&ids).await?;
-            if clears_assignments && !ids.is_empty() {
+            if let Some(key) = assigned.filter(|_| !ids.is_empty()) {
                 in_scope(of_holder(PERMISSION_ASSIGNMENTS, holder, key), None)
                     .filter(col("permission_id").is_in(ids.clone()))
                     .delete()

@@ -39,7 +39,12 @@ the toolkit needs no line of its own.
 
 The crate's `sqlite`, `postgres` and `mysql` features are for its standalone builds, tests and
 docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`, `database-mysql` or
-`database-sqlite`) completes the build.
+`database-sqlite`) completes the build. Users keyed by UUID or ULID (`PERMISSIONS_KEY_TYPE`), or
+scopes and role owners keyed by them (`PERMISSIONS_SCOPE_KEY_TYPE`), enable a feature in `Cargo.toml`:
+
+```toml
+permissions-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"; "uuid-scope-keys" / "ulid-scope-keys" for scopes
+```
 
 ## Usage
 

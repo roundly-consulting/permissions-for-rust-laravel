@@ -12,7 +12,7 @@ use crate::enums::GrantMode;
 use crate::error::PermissionsError;
 use crate::manager::PermissionsManager;
 use crate::models::{Permission, Role};
-use crate::support::keys::key_of;
+use crate::support::keys::{ScopeRef, key_of};
 use crate::support::resolvers::{RoleOwnerResolver, ScopeResolver};
 
 /// What a recorded call did.
@@ -65,11 +65,16 @@ pub struct RecordedCall {
     pub until: Option<Timestamp>,
 }
 
+/// Whether two references name the same model: the same canonical key (as a holder or as a
+/// scope), or the same raw key.
 fn same(left: &ModelRef, right: &ModelRef) -> bool {
     left.kind == right.kind
         && match (key_of(left), key_of(right)) {
             (Ok(left), Ok(right)) => left == right,
-            _ => left.id == right.id,
+            _ => match (ScopeRef::of(left), ScopeRef::of(right)) {
+                (Ok(left), Ok(right)) => left == right,
+                _ => left.id == right.id,
+            },
         }
 }
 

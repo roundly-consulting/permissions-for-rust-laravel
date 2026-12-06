@@ -12,7 +12,13 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("roles", |table| {
             table.string("owner_type").nullable();
+            // `PERMISSIONS_SCOPE_KEY_TYPE`: the `uuid-scope-keys` / `ulid-scope-keys` feature picks it.
+            #[cfg(not(any(feature = "uuid-scope-keys", feature = "ulid-scope-keys")))]
             table.big_integer("owner_id").unsigned().nullable();
+            #[cfg(feature = "uuid-scope-keys")]
+            table.uuid("owner_id").nullable();
+            #[cfg(feature = "ulid-scope-keys")]
+            table.ulid("owner_id").nullable();
             table.string("owner_key").default("");
             table.unique(["owner_key", "name"]);
             table.index(["owner_type", "owner_id"]);

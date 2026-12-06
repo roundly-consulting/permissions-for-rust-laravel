@@ -4,6 +4,7 @@
 use laravel::time::Timestamp;
 use sha2::{Digest, Sha256};
 
+use crate::keys::HostKey;
 use crate::support::keys::ScopeRef;
 use crate::support::time::wall_text;
 
@@ -17,7 +18,7 @@ const NONE: &str = "\x00";
 /// `until`.
 pub(crate) fn fingerprint(
     morph: &str,
-    key: i64,
+    key: HostKey,
     grant: i64,
     scope: Option<&ScopeRef>,
     from: Option<Timestamp>,
@@ -35,7 +36,14 @@ pub(crate) fn fingerprint(
     hex::encode(Sha256::digest(fields.join(SEPARATOR).as_bytes()))
 }
 
+// The PHP vectors key holders and scopes by integer.
 #[cfg(test)]
+#[cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
 mod tests {
     use serde_json::Value;
 

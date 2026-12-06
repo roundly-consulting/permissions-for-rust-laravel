@@ -26,7 +26,7 @@ pub struct Role {
     #[serde(skip)]
     pub owner_type: Option<String>,
     /// The owner's key; `None` for a global role.
-    pub owner_id: Option<i64>,
+    pub owner_id: Option<crate::keys::ScopeKey>,
     /// `""` for a global role, `"<morph>:<key>"` for an owned one.
     #[serde(skip)]
     #[default]
@@ -41,7 +41,11 @@ impl Role {
 
     /// The owner, `None` for a global role.
     pub fn owner(&self) -> Option<ModelRef> {
-        Some(ModelRef::new(self.owner_type.clone()?, self.owner_id?))
+        let id = self.owner_id.as_ref()?;
+        Some(ModelRef::new(
+            self.owner_type.clone()?,
+            crate::keys::to_ref(id, crate::keys::scope_key_type()),
+        ))
     }
 }
 

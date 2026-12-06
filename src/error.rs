@@ -81,9 +81,11 @@ pub enum PermissionsError {
     #[status(500)]
     InvalidStoredDate(&'static str),
 
-    /// A model reference whose key isn't a canonical integer: the holder, scope and owner columns
-    /// hold integers, and `"05"` or `"+5"` must never alias the model `5`.
-    #[error("The model [{}] has the key [{}]; the permissions columns hold canonical integer keys.", .0.kind, .0.id)]
+    /// A model reference whose key isn't one the columns hold in its canonical spelling: the
+    /// holder columns hold [`HostKey`](crate::HostKey)s, the scope and owner columns
+    /// [`ScopeKey`](crate::ScopeKey)s (integers unless a `uuid-*` / `ulid-*` feature says
+    /// otherwise), and `"05"` or `"+5"` must never alias the model `5`.
+    #[error("The model [{}] has the key [{}]; the permissions columns hold canonical {} keys.", .0.kind, .0.id, held_keys())]
     #[status(422)]
     UnsupportedKey(ModelRef),
 
@@ -119,3 +121,17 @@ impl PermissionsError {
 
 /// The package's result.
 pub type Result<T, E = PermissionsError> = std::result::Result<T, E>;
+
+/// What the key columns hold, for [`PermissionsError::UnsupportedKey`]: `integer`, or each axis.
+fn held_keys() -> String {
+    let (holders, scopes) = (crate::keys::host_key_type(), crate::keys::scope_key_type());
+    if holders == scopes {
+        crate::keys::described(holders).to_owned()
+    } else {
+        format!(
+            "{} holder and {} scope",
+            crate::keys::described(holders),
+            crate::keys::described(scopes)
+        )
+    }
+}

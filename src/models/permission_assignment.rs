@@ -19,12 +19,12 @@ pub struct PermissionAssignment {
     #[default]
     pub model_type: String,
     /// The holder's key.
-    pub model_id: i64,
+    pub model_id: crate::keys::HostKey,
     /// The scope's morph name; `None` for an unscoped grant.
     #[serde(skip)]
     pub scope_type: Option<String>,
     /// The scope's key; `None` for an unscoped grant.
-    pub scope_id: Option<i64>,
+    pub scope_id: Option<crate::keys::ScopeKey>,
     /// When the grant starts counting (inclusive), UTC wall time; `None` = always.
     pub valid_from: Option<DateTime>,
     /// When it stops counting (exclusive), UTC wall time; `None` = never.

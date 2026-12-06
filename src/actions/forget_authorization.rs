@@ -5,6 +5,7 @@ use crate::data::Holder;
 use crate::error::{PermissionsError, Result};
 use crate::support::catalog;
 use crate::support::grants::roles_of;
+use crate::support::keys::HolderKey;
 use crate::support::pivot::Pivot;
 use crate::support::rows::{PERMISSION_ASSIGNMENTS, ROLE_ASSIGNMENTS, of_holder};
 
@@ -26,7 +27,7 @@ impl ForgetAuthorization {
         let key = roles_of(holder)?;
         db::transaction(async |_| {
             Pivot::roles(holder, key).detach_all().await?;
-            Pivot::permissions(holder, key).detach_all().await?;
+            Pivot::permissions(holder, HolderKey::Model(key)).detach_all().await?;
             if config.assignments_enabled() {
                 of_holder(ROLE_ASSIGNMENTS, holder, key).delete().await?;
                 of_holder(PERMISSION_ASSIGNMENTS, holder, key).delete().await?;

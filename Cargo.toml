@@ -32,6 +32,16 @@ mysql = [
     "package-toolkit-for-rust-laravel/mysql",
     "translatable-for-rust-laravel/mysql",
 ]
+## Holders (`model_id`) keyed by UUID (`PERMISSIONS_KEY_TYPE=uuid`) instead of an integer.
+uuid-keys = []
+## Holders (`model_id`) keyed by ULID (`PERMISSIONS_KEY_TYPE=ulid`) instead of an integer.
+ulid-keys = []
+## Scopes and role owners (`scope_id`, `roles.owner_id`) keyed by UUID
+## (`PERMISSIONS_SCOPE_KEY_TYPE=uuid`) instead of an integer.
+uuid-scope-keys = []
+## Scopes and role owners (`scope_id`, `roles.owner_id`) keyed by ULID
+## (`PERMISSIONS_SCOPE_KEY_TYPE=ulid`) instead of an integer.
+ulid-scope-keys = []
 
 [package.metadata.docs.rs]
 features = ["sqlite"]

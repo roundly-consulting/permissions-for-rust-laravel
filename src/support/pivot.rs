@@ -5,29 +5,31 @@ use laravel::db::{self, Builder, col, values};
 
 use crate::data::{Holder, HolderKind};
 use crate::error::Result;
+use crate::keys::HostKey;
 use crate::support::grants::{MODEL_PERMISSIONS, MODEL_ROLES, PERMISSION_ROLE};
+use crate::support::keys::HolderKey;
 
 /// A holder's links in one pivot.
 pub(crate) struct Pivot<'a> {
     holder: &'a Holder,
-    key: i64,
+    key: HolderKey,
     table: &'static str,
     column: &'static str,
 }
 
 impl<'a> Pivot<'a> {
     /// The holder's roles.
-    pub(crate) const fn roles(holder: &'a Holder, key: i64) -> Self {
+    pub(crate) const fn roles(holder: &'a Holder, key: HostKey) -> Self {
         Self {
             holder,
-            key,
+            key: HolderKey::Model(key),
             table: MODEL_ROLES,
             column: "role_id",
         }
     }
 
     /// The holder's direct permissions.
-    pub(crate) const fn permissions(holder: &'a Holder, key: i64) -> Self {
+    pub(crate) const fn permissions(holder: &'a Holder, key: HolderKey) -> Self {
         let table = match holder.kind {
             HolderKind::Role => PERMISSION_ROLE,
             HolderKind::Roles | HolderKind::Permissions => MODEL_PERMISSIONS,
@@ -41,11 +43,11 @@ impl<'a> Pivot<'a> {
     }
 
     fn query(&self) -> Builder {
-        match self.holder.kind {
-            HolderKind::Role => db::table(self.table).filter(col("role_id").eq(self.key)),
-            HolderKind::Roles | HolderKind::Permissions => db::table(self.table)
+        match self.key {
+            HolderKey::Role(key) => db::table(self.table).filter(col("role_id").eq(key)),
+            HolderKey::Model(key) => db::table(self.table)
                 .filter(col("model_type").eq(self.holder.model.kind.clone()))
-                .filter(col("model_id").eq(self.key)),
+                .filter(col("model_id").eq(key)),
         }
     }
 
@@ -56,11 +58,11 @@ impl<'a> Pivot<'a> {
         }
         let rows: Vec<_> = ids
             .iter()
-            .map(|id| match self.holder.kind {
-                HolderKind::Role => values! { role_id: self.key }.set(self.column, *id),
-                HolderKind::Roles | HolderKind::Permissions => values! {
+            .map(|id| match self.key {
+                HolderKey::Role(key) => values! { role_id: key }.set(self.column, *id),
+                HolderKey::Model(key) => values! {
                     model_type: self.holder.model.kind.clone(),
-                    model_id: self.key,
+                    model_id: key,
                 }
                 .set(self.column, *id),
             })

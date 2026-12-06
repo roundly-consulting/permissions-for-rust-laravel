@@ -14,9 +14,21 @@ pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
             table.id();
             table.foreign_id("role_id").references("roles").cascade_on_delete();
             table.string("model_type");
+            // `PERMISSIONS_KEY_TYPE`: the `uuid-keys` / `ulid-keys` feature picks the holder column.
+            #[cfg(not(any(feature = "uuid-keys", feature = "ulid-keys")))]
             table.big_integer("model_id").unsigned();
+            #[cfg(feature = "uuid-keys")]
+            table.uuid("model_id");
+            #[cfg(feature = "ulid-keys")]
+            table.ulid("model_id");
             table.string("scope_type").nullable();
+            // `PERMISSIONS_SCOPE_KEY_TYPE`: the `uuid-scope-keys` / `ulid-scope-keys` feature picks it.
+            #[cfg(not(any(feature = "uuid-scope-keys", feature = "ulid-scope-keys")))]
             table.big_integer("scope_id").unsigned().nullable();
+            #[cfg(feature = "uuid-scope-keys")]
+            table.uuid("scope_id").nullable();
+            #[cfg(feature = "ulid-scope-keys")]
+            table.ulid("scope_id").nullable();
             table.date_time("valid_from").nullable();
             table.date_time("valid_until").nullable();
             table.char("fingerprint").length(64).unique();

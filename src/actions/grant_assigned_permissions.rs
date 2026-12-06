@@ -7,7 +7,7 @@ use crate::error::{PermissionsError, Result};
 use crate::support::catalog;
 use crate::support::grants::resolve_permissions;
 use crate::support::grants::{assert_enabled, roles_of};
-use crate::support::keys::ScopeRef;
+use crate::support::keys::{HolderKey, ScopeRef};
 use crate::support::pivot::Pivot;
 use crate::support::rows::{
     PERMISSION_ASSIGNMENTS, assert_writable, build, in_scope, lock_holder, normalize, of_holder,
@@ -50,7 +50,7 @@ impl GrantAssignedPermissions {
                     .delete()
                     .await?;
                 if scope.is_none() {
-                    Pivot::permissions(holder, key).detach_all().await?;
+                    Pivot::permissions(holder, HolderKey::Model(key)).detach_all().await?;
                 }
             }
             if !rows.is_empty() {

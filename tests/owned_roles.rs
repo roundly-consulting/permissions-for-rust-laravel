@@ -1,5 +1,13 @@
 //! Tenant-owned roles (the PHP `OwnedRolesTest`).
 
+// Integer-keyed fixtures and PHP vectors: string-key builds run `string_keys.rs`.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
+
 mod common;
 
 use common::{Project, Tenant, User, of};

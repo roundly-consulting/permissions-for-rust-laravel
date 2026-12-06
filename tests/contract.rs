@@ -1,6 +1,14 @@
 //! The PHP twin's contract fixtures: the schema, the authorization verdicts of one scenario, the
 //! stored rows, the fingerprints and the messages.
 
+// Integer-keyed fixtures and PHP vectors: string-key builds run `string_keys.rs`.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
+
 mod common;
 
 use common::{DIR, Project, User, at, of};
