@@ -59,14 +59,21 @@ pub use support::resolvers::{
 };
 pub use traits::{HasPermissions, HasRoles};
 
+// Hosts pass holders and scopes (`ModelRef`), implement the contract (`async_trait`) and read the
+// enums' labels (`Helpers`, also the derive for their own permission enums) without adding the
+// toolkit themselves.
+pub use enums_for_rust_laravel::Helpers;
+pub use package_toolkit_for_rust_laravel::async_trait;
+pub use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+
 /// The package's API, as registered in the container: the manager, or a fake in tests.
 ///
 /// # Errors
 ///
-/// Outside an application, or when the provider isn't registered.
+/// [`NoApplication`](package_toolkit_for_rust_laravel::app::NoApplication) outside a running
+/// application (never a panic), or the container's error when the provider isn't registered.
 pub async fn permissions() -> laravel::Result<Inject<dyn PermissionsApi>> {
-    support::inside()?;
-    laravel::resolve::<dyn PermissionsApi>().await
+    package_toolkit_for_rust_laravel::app::resolve::<dyn PermissionsApi>().await
 }
 
 /// The values of a field-less enum, as names for [`PermissionsApi::sync_from`] (the PHP

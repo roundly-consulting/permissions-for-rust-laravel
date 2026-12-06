@@ -36,7 +36,7 @@ pub enum PermissionsError {
 
     /// A scoped or time-boxed call while `PERMISSIONS_ASSIGNMENTS` is off.
     #[error(
-        "Scoped and time-boxed assignments are off; publish and run the permissions migrations, then set permissions.assignments.enabled."
+        "Scoped and time-boxed assignments are off; run the permissions migrations, then set PERMISSIONS_ASSIGNMENTS=true."
     )]
     #[status(422)]
     AssignmentsDisabled,

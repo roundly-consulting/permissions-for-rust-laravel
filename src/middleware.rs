@@ -7,7 +7,7 @@ use std::marker::PhantomData;
 use laravel::auth::Authenticatable;
 use laravel::http::{Middleware, Next, Request, Response};
 use laravel::model::Model;
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey, parse_int_key};
 
 use crate::error::PermissionsError;
 use crate::gate;
@@ -137,11 +137,6 @@ impl<U> fmt::Debug for EnsurePermission<U> {
     }
 }
 
-/// The parameter as a canonical integer key.
-fn canonical(value: &str) -> Option<i64> {
-    value.parse::<i64>().ok().filter(|id| id.to_string() == value)
-}
-
 impl<U> Middleware for EnsurePermission<U>
 where
     U: HasRoles + Authenticatable,
@@ -156,7 +151,7 @@ where
             let Some(value) = request.route(parameter) else {
                 return Err(PermissionsError::MissingScopeParameter(parameter.clone()).into());
             };
-            let Some(id) = canonical(value) else {
+            let Some(id) = parse_int_key(value) else {
                 return Err(laravel::abort(404));
             };
             let Some(scope) = find(id).await? else {

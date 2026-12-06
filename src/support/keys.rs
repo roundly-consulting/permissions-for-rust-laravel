@@ -4,20 +4,15 @@
 //! canonical integer spelling (`"5"`), so `"05"`, `"+5"` or `" 5"` can never alias the model `5`
 //! in a grant, a check or a fingerprint.
 
-use package_toolkit_for_rust_laravel::reference::{ModelRef, RefKey};
+use package_toolkit_for_rust_laravel::reference::ModelRef;
 
 use crate::error::{PermissionsError, Result};
 
 /// The model's key as the integer the columns store.
 pub(crate) fn key_of(model: &ModelRef) -> Result<i64> {
-    match &model.id {
-        RefKey::Int(id) => Ok(*id),
-        RefKey::String(text) => text
-            .parse::<i64>()
-            .ok()
-            .filter(|id| id.to_string() == *text)
-            .ok_or_else(|| PermissionsError::UnsupportedKey(model.clone())),
-    }
+    model
+        .int_key()
+        .ok_or_else(|| PermissionsError::UnsupportedKey(model.clone()))
 }
 
 /// A scope (or role owner) as stored: its morph name and its integer key.

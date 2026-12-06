@@ -439,7 +439,6 @@ fn the_messages_match_the_php_twin() {
             "permission_does_not_exist",
             PermissionsError::PermissionDoesNotExist("posts.ghost".to_owned()),
         ),
-        ("assignments_disabled", PermissionsError::AssignmentsDisabled),
         (
             "invalid_window",
             PermissionsError::InvalidWindow {
@@ -470,6 +469,19 @@ fn the_messages_match_the_php_twin() {
     for (key, error) in &cases {
         assert_eq!(json!(error.to_string()), golden[key], "{key}");
     }
+    // The one deliberate difference: PHP's message names its config key and the publish step;
+    // Rust names the setting a Rust host actually sets.
+    let php = golden["assignments_disabled"].as_str().expect("message");
+    assert_eq!(
+        php,
+        "Scoped and time-boxed assignments are off; publish and run the permissions migrations, then set \
+         permissions.assignments.enabled."
+    );
+    assert_eq!(
+        PermissionsError::AssignmentsDisabled.to_string(),
+        "Scoped and time-boxed assignments are off; run the permissions migrations, then set \
+         PERMISSIONS_ASSIGNMENTS=true."
+    );
     // The type system rules these out: a grant argument is a name or a saved row.
     let unrepresentable = [
         "invalid_type_role",
@@ -477,6 +489,6 @@ fn the_messages_match_the_php_twin() {
         "unsaved_model_role",
         "unsaved_model_permission",
     ];
-    let covered = cases.len() + unrepresentable.len();
+    let covered = cases.len() + unrepresentable.len() + 1;
     assert_eq!(golden.as_object().expect("messages").len(), covered);
 }

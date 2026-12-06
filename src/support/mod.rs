@@ -13,11 +13,6 @@ pub(crate) mod time;
 
 /// Refuses (rather than panics) outside an application: the framework's helpers panic there.
 pub(crate) fn inside() -> crate::error::Result<()> {
-    if laravel::context::Context::current().is_some() {
-        Ok(())
-    } else {
-        Err(crate::error::PermissionsError::Framework(laravel::Error::msg(
-            "The permissions API can only be used inside the application.",
-        )))
-    }
+    package_toolkit_for_rust_laravel::app::ensure_running("permissions()")
+        .map_err(crate::error::PermissionsError::Framework)
 }
