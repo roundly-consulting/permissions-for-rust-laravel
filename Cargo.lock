@@ -3001,9 +3001,9 @@ dependencies = [
 
 [[package]]
 name = "serde_json"
-version = "1.0.154"
+version = "1.0.157"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e7e9cc8b1b85264074fbcc02a88680c4096b1e47df8f739dceb03bf482f04bd6"
+checksum = "debc07d7854b58dfc9e9b75c1ed833dbc8fa7e5a1458fc0c7e33d217567eb9cc"
 dependencies = [
  "foldhash",
  "indexmap",
@@ -4426,7 +4426,15 @@ name = "addresses-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "advertisements-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "alerts-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "appointments-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
@@ -4438,7 +4446,19 @@ name = "attributes-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "auth-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "campaigns-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "certificates-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "comments-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
@@ -4462,7 +4482,23 @@ name = "crypto-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "events-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "forms-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "geolocation-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "git-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "google-places-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
@@ -4530,6 +4566,10 @@ name = "plausible-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "posts-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "purchases-for-rust-laravel"
 version = "0.1.0"
 
@@ -4566,7 +4606,19 @@ name = "sentinel-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
+name = "shops-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
 name = "tags-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "teams-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "tickets-for-rust-laravel"
 version = "0.1.0"
 
 [[patch.unused]]
@@ -4579,4 +4631,8 @@ version = "0.1.0"
 
 [[patch.unused]]
 name = "webhooks-for-rust-laravel"
+version = "0.1.0"
+
+[[patch.unused]]
+name = "workflows-for-rust-laravel"
 version = "0.1.0"
