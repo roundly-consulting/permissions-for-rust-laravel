@@ -5,7 +5,8 @@ use laravel::time::civil::DateTime;
 /// One scoped and/or time-boxed role grant (`role_assignments`).
 ///
 /// Storage only: rows are written by the package's actions, which compute the `fingerprint` the
-/// idempotent upsert keys on; read grants through `permissions().for_model(..).assignments()`.
+/// idempotent upsert keys on; read grants through
+/// `grants(holder).assignments()` (or `user.grants().assignments()`).
 /// No factory, as in the PHP twin: a row without its fingerprint isn't a valid row. The morph
 /// types and the fingerprint never serialize.
 #[model]

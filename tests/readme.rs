@@ -13,8 +13,7 @@ mod common;
 use common::at;
 use laravel::testing::prelude::*;
 use laravel::time::SignedDuration;
-use package_toolkit_for_rust_laravel::reference::ModelRef;
-use permissions_for_rust_laravel::{HasRoles, permissions};
+use permissions_for_rust_laravel::{HasRoles, ModelRef, permissions};
 
 #[laravel::test(app = common::create_assignments)]
 async fn the_readme_example_works(app: Application) -> laravel::Result<()> {

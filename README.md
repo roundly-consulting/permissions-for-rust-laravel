@@ -51,7 +51,7 @@ permissions-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # o
 Register the providers and give your user model the trait:
 
 ```rust
-use permissions_for_rust_laravel::{HasRoles, PermissionsServiceProvider, permissions};
+use permissions_for_rust_laravel::{HasRoles, ModelRef, PermissionsServiceProvider, permissions};
 
 Application::configure().with_providers(|providers| {
     providers.add(PermissionsServiceProvider::new().with_morph::<User>());
