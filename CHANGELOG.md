@@ -34,5 +34,6 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 - A grant written inside a transaction that rolls back no longer stays in the `gate::before`
   snapshot: a write clears it, and the commit re-takes it.
 - A `RoleArg::Role` / `PermissionArg::Permission` is checked against the stored row: an unknown id fails (`RoleDoesNotExist` / `PermissionDoesNotExist`) and the owner check uses the stored `owner_key`, never the caller's.
+- An `Assignment` serializes its `scope` as the scope's key only, never the stored morph type (a PHP class name on shared tables).
 
 - Authoritative `sync_roles` / `sync_permissions` lock the holder's row first (a role holder its `roles` row), so two concurrent syncs no longer both keep their set.

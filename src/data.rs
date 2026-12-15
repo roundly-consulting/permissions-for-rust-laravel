@@ -230,7 +230,9 @@ pub struct Assignment {
     pub kind: AssignmentKind,
     /// The role or permission name.
     pub name: String,
-    /// The scope; `None` for an unscoped grant.
+    /// The scope; `None` for an unscoped grant. It serializes as the scope's key alone: the
+    /// stored morph type may be a PHP class name, and no class name goes over the wire.
+    #[serde(serialize_with = "scope_key")]
     pub scope: Option<ModelRef>,
     /// The start (inclusive); `None` = always.
     pub valid_from: Option<Timestamp>,
@@ -238,6 +240,16 @@ pub struct Assignment {
     pub valid_until: Option<Timestamp>,
     /// Whether it counts at the check time.
     pub is_active: bool,
+}
+
+/// An assignment's scope as its key (`null` when unscoped), never its morph type.
+// serde's `serialize_with` hands the field over as `&Option<T>`.
+#[allow(clippy::ref_option)]
+fn scope_key<S: serde::Serializer>(scope: &Option<ModelRef>, serializer: S) -> std::result::Result<S::Ok, S::Error> {
+    match scope {
+        Some(scope) => serde::Serialize::serialize(&scope.id, serializer),
+        None => serializer.serialize_none(),
+    }
 }
 
 /// What a catalog sync did (the PHP `SyncResult`).

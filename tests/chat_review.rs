@@ -100,3 +100,18 @@ async fn a_forged_role_argument_is_checked_against_the_stored_role(app: Applicat
     assert!(matches!(error, PermissionsError::PermissionDoesNotExist(_)), "{error}");
     Ok(())
 }
+
+#[laravel::test(app = common::create_assignments)]
+async fn an_assignment_serializes_no_morph_type(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    permissions().await?.role("editor").await?;
+    let user = common::user("ada").await?;
+    let project = common::project("p", None).await?;
+    user.grants().in_model(&project).assign_role(["editor"]).await?;
+    let assignments = user.grants().in_model(&project).assignments().await?;
+    let json = serde_json::to_value(&assignments)?;
+    assert_eq!(json[0]["scope"], serde_json::json!(project.id), "{json}");
+    testing_for_rust_laravel::json::assert_no_class_names(&json);
+    assert!(!json.to_string().contains("\"type\""), "{json}");
+    Ok(())
+}
