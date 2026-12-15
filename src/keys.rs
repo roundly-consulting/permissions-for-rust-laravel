@@ -75,12 +75,13 @@ pub(crate) const fn described(key_type: &str) -> &'static str {
 }
 
 /// `key` as a key of type `K` ([`host_key_type`] or [`scope_key_type`] is `key_type`), only in
-/// its canonical spelling: an integer as `5` or `"5"` (never `"05"`, `"+5"`, `" 5"` or `"-5"`), a
+/// its canonical spelling: an integer as `5` or `"5"` (never `"05"`, `"+5"`, `" 5"`, `"-5"` or `-5`), a
 /// UUID in lowercase hyphenated form, a ULID in uppercase (what PHP stores). So one model never
 /// answers to many spellings.
 fn parse<K: std::str::FromStr + ToString>(key: &RefKey, key_type: &str) -> Option<K> {
     let text = match key {
-        _ if key_type == "bigint" => key.as_int()?.to_string(),
+        // A negative `RefKey::Int` is no key either (`as_int` passes integers through as they are).
+        _ if key_type == "bigint" => key.as_int().filter(|id| *id >= 0)?.to_string(),
         RefKey::String(text) => text.clone(),
         RefKey::Int(_) => return None,
     };

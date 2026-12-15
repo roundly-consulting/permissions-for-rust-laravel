@@ -126,3 +126,15 @@ async fn without_assignments_a_role_by_name_is_the_global_one(app: Application) 
     assert_eq!(role.owner_key, "", "the global role, not the tenant's");
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn a_negative_integer_holder_key_is_refused(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    permissions().await?.role("editor").await?;
+    let error = grants(Holder::roles(ModelRef::new("user", -5_i64)))
+        .assign_role(["editor"])
+        .await
+        .expect_err("not a canonical key");
+    assert!(matches!(error, PermissionsError::UnsupportedKey { .. }), "{error}");
+    Ok(())
+}
