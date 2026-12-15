@@ -68,17 +68,44 @@ fn unique(names: impl IntoIterator<Item = String>) -> Vec<String> {
     names.into_iter().filter(|name| seen.insert(name.clone())).collect()
 }
 
+/// The stored roles the [`RoleArg::Role`] arguments name, by key. A role argument's fields are
+/// public, so its owner and name are never trusted: every check reads the stored row, and an
+/// unknown key fails with [`RoleDoesNotExist`](PermissionsError::RoleDoesNotExist).
+pub(crate) async fn stored_roles(args: &[RoleArg]) -> Result<HashMap<i64, Role>> {
+    let ids: Vec<i64> = args
+        .iter()
+        .filter_map(|arg| match arg {
+            RoleArg::Role { id, .. } => Some(*id),
+            RoleArg::Name(_) => None,
+        })
+        .collect();
+    if ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let found = Role::query().filter(Role::id.is_in(ids)).get().await?;
+    Ok(found.into_iter().map(|role| (role.id, role)).collect())
+}
+
+/// The stored role for `arg` (keyed `id`), or [`RoleDoesNotExist`](PermissionsError::RoleDoesNotExist).
+pub(crate) fn stored_role<'a>(stored: &'a HashMap<i64, Role>, arg: &RoleArg, id: i64) -> Result<&'a Role> {
+    stored
+        .get(&id)
+        .ok_or_else(|| PermissionsError::RoleDoesNotExist(arg.name().to_owned()))
+}
+
 /// The global roles the arguments name (with assignments off, every role of the name), in
 /// argument order. An unknown name fails; an owned role fails (it exists only inside its owner's
 /// scope).
 pub(crate) async fn resolve_roles(args: &[RoleArg], config: &PermissionsConfig) -> Result<Vec<i64>> {
+    let stored = stored_roles(args).await?;
     let mut ids = Vec::new();
     let mut names = Vec::new();
     for arg in args {
         match arg {
-            RoleArg::Role { id, name, owner_key } => {
-                if !owner_key.is_empty() {
-                    return Err(PermissionsError::RoleOutsideOwner(name.clone()));
+            RoleArg::Role { id, .. } => {
+                let role = stored_role(&stored, arg, *id)?;
+                if !role.owner_key.is_empty() {
+                    return Err(PermissionsError::RoleOutsideOwner(role.name.clone()));
                 }
                 ids.push(*id);
             }
@@ -104,11 +131,35 @@ pub(crate) async fn resolve_roles(args: &[RoleArg], config: &PermissionsConfig) 
 
 /// The permissions the arguments name, in argument order. An unknown name fails.
 pub(crate) async fn resolve_permissions(args: &[PermissionArg]) -> Result<Vec<i64>> {
+    let given: Vec<i64> = args
+        .iter()
+        .filter_map(|arg| match arg {
+            PermissionArg::Permission { id, .. } => Some(*id),
+            PermissionArg::Name(_) => None,
+        })
+        .collect();
+    let stored: HashSet<i64> = if given.is_empty() {
+        HashSet::new()
+    } else {
+        Permission::query()
+            .filter(Permission::id.is_in(given))
+            .pluck(Permission::id)
+            .await?
+            .into_iter()
+            .collect()
+    };
     let mut ids = Vec::new();
     let mut names = Vec::new();
     for arg in args {
         match arg {
-            PermissionArg::Permission { id, .. } => ids.push(*id),
+            // The row is read back: a permission argument's fields are public, so a forged or
+            // deleted id fails instead of writing a dangling grant.
+            PermissionArg::Permission { id, name } => {
+                if !stored.contains(id) {
+                    return Err(PermissionsError::PermissionDoesNotExist(name.clone()));
+                }
+                ids.push(*id);
+            }
             PermissionArg::Name(name) => names.push(name.clone()),
         }
     }

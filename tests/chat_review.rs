@@ -66,3 +66,37 @@ async fn an_authoritative_sync_locks_the_holder_first(app: Application) -> larav
     );
     Ok(())
 }
+
+#[laravel::test(app = common::create_assignments)]
+async fn a_forged_role_argument_is_checked_against_the_stored_role(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    let acme = common::tenant("acme").await?;
+    let tenant_role = owner(of(&acme))?.role("reviewer").await?;
+    let user = common::user("ada").await?;
+    let forged = RoleArg::Role {
+        id: tenant_role.id,
+        name: tenant_role.name.clone(),
+        owner_key: String::new(),
+    };
+    let error = user.assign_role([forged]).await.expect_err("the stored role is owned");
+    assert!(matches!(error, PermissionsError::RoleOutsideOwner(_)), "{error}");
+
+    let missing = RoleArg::Role {
+        id: 999_999,
+        name: "ghost".to_owned(),
+        owner_key: String::new(),
+    };
+    let error = user.assign_role([missing]).await.expect_err("no such role");
+    assert!(matches!(error, PermissionsError::RoleDoesNotExist(_)), "{error}");
+
+    let missing = PermissionArg::Permission {
+        id: 999_999,
+        name: "ghost".to_owned(),
+    };
+    let error = user
+        .give_permission_to([missing])
+        .await
+        .expect_err("no such permission");
+    assert!(matches!(error, PermissionsError::PermissionDoesNotExist(_)), "{error}");
+    Ok(())
+}

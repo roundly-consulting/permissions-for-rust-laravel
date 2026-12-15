@@ -12,6 +12,7 @@ use package_toolkit_for_rust_laravel::reference::ModelRef;
 use crate::data::RoleArg;
 use crate::error::{PermissionsError, Result};
 use crate::models::Role;
+use crate::support::grants;
 use crate::support::keys::ScopeRef;
 use crate::support::resolvers;
 
@@ -36,13 +37,15 @@ pub(crate) async fn owner_keys(scope: Option<&ModelRef>) -> Result<Vec<String>> 
 /// (`every_match`, what a removal clears).
 pub(crate) async fn resolve(args: &[RoleArg], scope: Option<&ModelRef>, every_match: bool) -> Result<Vec<i64>> {
     let keys = owner_keys(scope).await?;
+    let stored = grants::stored_roles(args).await?;
     let mut ids = Vec::new();
     let mut names: Vec<String> = Vec::new();
     for arg in args {
         match arg {
-            RoleArg::Role { id, name, owner_key } => {
-                if !keys.contains(owner_key) {
-                    return Err(PermissionsError::RoleOutsideOwner(name.clone()));
+            RoleArg::Role { id, .. } => {
+                let role = grants::stored_role(&stored, arg, *id)?;
+                if !keys.contains(&role.owner_key) {
+                    return Err(PermissionsError::RoleOutsideOwner(role.name.clone()));
                 }
                 ids.push(*id);
             }
