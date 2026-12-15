@@ -1,10 +1,9 @@
 use laravel::model::create;
 
-use crate::config::PermissionsConfig;
 use crate::error::Result;
 use crate::models::Role;
 
-/// Finds or creates a role by name: with assignments on, the global one (`owner_key` `""`).
+/// Finds or creates the global role (`owner_key` `""`) of a name.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct FindOrCreateRole;
 
@@ -16,11 +15,9 @@ impl FindOrCreateRole {
     /// A database failure.
     pub async fn execute(&self, name: &str) -> Result<Role> {
         let name = name.to_owned();
-        let role = if PermissionsConfig::current().assignments_enabled() {
-            Role::first_or_create(Role::name.eq(name) & Role::owner_key.eq(""), create!(Role { .. })).await?
-        } else {
-            Role::first_or_create(Role::name.eq(name), create!(Role { .. })).await?
-        };
+        // Always the global one (`owner_key` `""`), as PHP's `createOrFirst` inserts it: with
+        // assignments off, a leftover owned row of the name must not be handed out (and changed).
+        let role = Role::first_or_create(Role::name.eq(name) & Role::owner_key.eq(""), create!(Role { .. })).await?;
         Ok(role)
     }
 }

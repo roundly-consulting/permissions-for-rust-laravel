@@ -115,3 +115,14 @@ async fn an_assignment_serializes_no_morph_type(app: Application) -> laravel::Re
     assert!(!json.to_string().contains("\"type\""), "{json}");
     Ok(())
 }
+
+#[laravel::test(app = common::create)]
+async fn without_assignments_a_role_by_name_is_the_global_one(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    laravel::db::table("roles")
+        .insert(laravel::db::values! { name: "reviewer", owner_key: "tenant:1" })
+        .await?;
+    let role = permissions().await?.role("reviewer").await?;
+    assert_eq!(role.owner_key, "", "the global role, not the tenant's");
+    Ok(())
+}
