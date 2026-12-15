@@ -1,0 +1,68 @@
+//! Findings from the claude.ai chat review (2026-12-15), each pinned by the scenario that showed it.
+
+// Integer-keyed fixtures: string-key builds run `string_keys.rs`.
+#![cfg(not(any(
+    feature = "uuid-keys",
+    feature = "ulid-keys",
+    feature = "uuid-scope-keys",
+    feature = "ulid-scope-keys"
+)))]
+
+mod common;
+
+use std::sync::{Arc, Mutex};
+
+use common::of;
+use laravel::testing::prelude::*;
+use package_toolkit_for_rust_laravel::reference::ModelRef;
+use permissions_for_rust_laravel::{
+    HasRoles, Holder, PermissionArg, PermissionsError, RoleArg, grants, owner, permissions,
+};
+
+fn on_sqlite() -> bool {
+    std::env::var("DB_CONNECTION").map_or(true, |connection| connection == "sqlite")
+}
+
+/// The SQL `work` runs, lower-cased.
+async fn statements(work: impl Future<Output = laravel::Result<()>>) -> laravel::Result<Vec<String>> {
+    let queries = Arc::new(Mutex::new(Vec::<String>::new()));
+    let seen = Arc::clone(&queries);
+    laravel::db::listen(move |query| {
+        if let Ok(mut seen) = seen.lock() {
+            seen.push(query.sql.to_lowercase());
+        }
+    });
+    work.await?;
+    let queries = queries.lock().map_or_else(|_| Vec::new(), |queries| queries.clone());
+    Ok(queries)
+}
+
+fn locked_before_the_write(queries: &[String], holder_table: &str, pivot: &str) -> bool {
+    let locked = queries
+        .iter()
+        .position(|sql| sql.contains(holder_table) && sql.contains("for update"));
+    let written = queries
+        .iter()
+        .position(|sql| (sql.starts_with("delete") || sql.starts_with("insert")) && sql.contains(pivot));
+    matches!((locked, written), (Some(locked), Some(written)) if locked < written)
+}
+
+#[laravel::test(app = common::create)]
+async fn an_authoritative_sync_locks_the_holder_first(app: Application) -> laravel::Result<()> {
+    let _ = &app;
+    if on_sqlite() {
+        return Ok(()); // SQLite compiles no row locks.
+    }
+    let api = permissions().await?;
+    api.permission("posts.edit").await?;
+    let editor = api.role("editor").await?;
+    let user = common::user("ada").await?;
+    let roles = statements(async { Ok(user.sync_roles(["editor"]).await?) }).await?;
+    assert!(locked_before_the_write(&roles, "users", "model_roles"), "{roles:#?}");
+    let permissions = statements(async { Ok(editor.sync_permissions(["posts.edit"]).await?) }).await?;
+    assert!(
+        locked_before_the_write(&permissions, "roles", "permission_role"),
+        "{permissions:#?}"
+    );
+    Ok(())
+}

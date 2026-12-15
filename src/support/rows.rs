@@ -8,7 +8,7 @@ use crate::data::{AssignmentContext, Holder};
 use crate::error::{PermissionsError, Result};
 use crate::keys::HostKey;
 use crate::support::fingerprint::fingerprint;
-use crate::support::keys::ScopeRef;
+use crate::support::keys::{HolderKey, ScopeRef};
 use crate::support::time::{now, wall, whole_seconds};
 
 /// The role assignment table.
@@ -115,4 +115,19 @@ pub(crate) async fn lock_holder(holder: &Holder, key: HostKey) -> Result<()> {
             .await?;
     }
     Ok(())
+}
+
+/// [`lock_holder`] for a holder of direct permissions: a role locks its own `roles` row.
+pub(crate) async fn lock_permission_holder(holder: &Holder, key: HolderKey) -> Result<()> {
+    match key {
+        HolderKey::Role(id) => {
+            let _: Vec<i64> = db::table("roles")
+                .filter(col("id").eq(id))
+                .lock_for_update()
+                .pluck("id")
+                .await?;
+            Ok(())
+        }
+        HolderKey::Model(key) => lock_holder(holder, key).await,
+    }
 }

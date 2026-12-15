@@ -33,3 +33,5 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 
 - A grant written inside a transaction that rolls back no longer stays in the `gate::before`
   snapshot: a write clears it, and the commit re-takes it.
+
+- Authoritative `sync_roles` / `sync_permissions` lock the holder's row first (a role holder its `roles` row), so two concurrent syncs no longer both keep their set.

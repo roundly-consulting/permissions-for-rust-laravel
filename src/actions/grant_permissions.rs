@@ -7,7 +7,7 @@ use crate::error::{PermissionsError, Result};
 use crate::support::catalog;
 use crate::support::grants::{permissions_of, resolve_permissions, roles_of};
 use crate::support::pivot::Pivot;
-use crate::support::rows::{PERMISSION_ASSIGNMENTS, in_scope, of_holder};
+use crate::support::rows::{PERMISSION_ASSIGNMENTS, in_scope, lock_permission_holder, of_holder};
 
 /// Grants direct permissions through the 2.0 pivot (`permission_role` for a role): additively,
 /// or as the complete set.
@@ -32,6 +32,8 @@ impl GrantPermissions {
         // One transaction, so a concurrent check never sees the empty mid-sync set.
         db::transaction(async |_| {
             if mode.detaches() {
+                // Serializes two authoritative syncs, which would otherwise both keep their set.
+                lock_permission_holder(holder, key).await?;
                 pivot.sync(&ids).await?;
             } else {
                 pivot.attach(&ids).await?;

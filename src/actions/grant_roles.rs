@@ -7,7 +7,7 @@ use crate::error::{PermissionsError, Result};
 use crate::support::catalog;
 use crate::support::grants::{resolve_roles, roles_of};
 use crate::support::pivot::Pivot;
-use crate::support::rows::{ROLE_ASSIGNMENTS, in_scope, of_holder};
+use crate::support::rows::{ROLE_ASSIGNMENTS, in_scope, lock_holder, of_holder};
 
 /// Grants global roles through the 2.0 pivot: additively, or as the complete set.
 #[derive(Debug, Clone, Copy, Default)]
@@ -27,8 +27,10 @@ impl GrantRoles {
         let ids = resolve_roles(roles, &config).await?;
         let pivot = Pivot::roles(holder, key);
         if mode.detaches() {
-            // One transaction, so a concurrent check never sees the empty mid-sync set.
+            // One transaction, so a concurrent check never sees the empty mid-sync set; the
+            // holder's row lock serializes two syncs (each would otherwise keep its own set).
             db::transaction(async |_| {
+                lock_holder(holder, key).await?;
                 pivot.sync(&ids).await?;
                 if config.assignments_enabled() {
                     in_scope(of_holder(ROLE_ASSIGNMENTS, holder, key), None)
