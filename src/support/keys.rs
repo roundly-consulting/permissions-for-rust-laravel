@@ -1,7 +1,7 @@
 //! Host model keys as the columns store them ([`HostKey`] for holders, [`ScopeKey`] for scopes
 //! and role owners), and scopes as stored pairs.
 //!
-//! A key is accepted only in its canonical spelling (`"5"`, a lowercase UUID, an uppercase
+//! A key is accepted only in its canonical spelling (`"5"`, a lowercase UUID, a lowercase
 //! ULID), so `"05"`, `"+5"` or `" 5"` can never alias the model `5` in a grant, a check or a
 //! fingerprint.
 

@@ -44,17 +44,10 @@ fn other_spellings(key: &str, key_type: &str) -> Vec<ModelRef> {
             ModelRef::new(kind, format!("+{key}")),
             ModelRef::new(kind, "0193b6a2-6f1e-7c3a-9d2b-4c5e6f708192"),
         ],
-        other => vec![
+        _ => vec![
             ModelRef::new(kind, 5_i64),
             ModelRef::new(kind, "5"),
-            ModelRef::new(
-                kind,
-                if other == "uuid" {
-                    key.to_uppercase()
-                } else {
-                    key.to_lowercase()
-                },
-            ),
+            ModelRef::new(kind, key.to_uppercase()),
             ModelRef::new(kind, format!(" {key}")),
         ],
     }
@@ -217,4 +210,28 @@ async fn a_key_type_other_than_the_build_stores_stops_the_boot() {
     } else {
         assert!(unset.contains("permissions.assignments.scope_key_type"), "{unset}");
     }
+}
+
+#[laravel::test(app = common::create_assignments)]
+async fn ulid_keys_are_stored_lower_case_like_php(_app: Application) -> laravel::Result<()> {
+    seed().await?;
+    let user = common::user("ada").await?;
+    let project = common::project("A", None).await?;
+    user.assign_role(["viewer"]).await?;
+    user.grants().in_model(&project).assign_role(["editor"]).await?;
+
+    // PHP's `HasUlids` stores `strtolower(Str::ulid())`; every ULID key column holds that
+    // spelling (an integer-keyed axis has nothing to compare).
+    let lower = |key: String| key.to_lowercase();
+    if host_key_type() != "bigint" {
+        for table in ["model_roles", "role_assignments"] {
+            let stored: Vec<String> = db::table(table).pluck("model_id").await?;
+            assert_eq!(stored, vec![lower(user.id.to_string())], "{table}");
+        }
+    }
+    if scope_key_type() != "bigint" {
+        let scopes: Vec<String> = db::table("role_assignments").pluck("scope_id").await?;
+        assert_eq!(scopes, vec![lower(project.id.to_string())]);
+    }
+    Ok(())
 }

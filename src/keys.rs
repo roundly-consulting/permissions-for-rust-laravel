@@ -20,9 +20,10 @@ compile_error!("enable one of the `ulid-scope-keys` and `uuid-scope-keys` featur
 /// `ulid-keys` / `uuid-keys` feature (`PERMISSIONS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// A holder's key (the `ulid-keys` feature).
+/// A holder's key (the `ulid-keys` feature), bound and stored lower case as PHP's `HasUlids`
+/// stores it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = laravel::str::Ulid;
+pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// A holder's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -32,9 +33,10 @@ pub type HostKey = laravel::str::Uuid;
 /// (`PERMISSIONS_SCOPE_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-scope-keys", feature = "uuid-scope-keys")))]
 pub type ScopeKey = i64;
-/// A scope's key (the `ulid-scope-keys` feature).
+/// A scope's key (the `ulid-scope-keys` feature), bound and stored lower case as PHP's
+/// `HasUlids` stores it.
 #[cfg(feature = "ulid-scope-keys")]
-pub type ScopeKey = laravel::str::Ulid;
+pub type ScopeKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
 /// A scope's key (the `uuid-scope-keys` feature).
 #[cfg(feature = "uuid-scope-keys")]
 pub type ScopeKey = laravel::str::Uuid;
@@ -76,7 +78,7 @@ pub(crate) const fn described(key_type: &str) -> &'static str {
 
 /// `key` as a key of type `K` ([`host_key_type`] or [`scope_key_type`] is `key_type`), only in
 /// its canonical spelling: an integer as `5` or `"5"` (never `"05"`, `"+5"`, `" 5"`, `"-5"` or `-5`), a
-/// UUID in lowercase hyphenated form, a ULID in uppercase (what PHP stores). So one model never
+/// UUID in lowercase hyphenated form, a ULID in lowercase (what PHP stores). So one model never
 /// answers to many spellings.
 fn parse<K: std::str::FromStr + ToString>(key: &RefKey, key_type: &str) -> Option<K> {
     let text = match key {
@@ -147,14 +149,15 @@ mod tests {
 
     #[test]
     fn ulid_keys_are_canonical() {
-        let spelled = "01HZY3M5Q8V2N4K6R9T0W1X2Y3";
-        let parsed = parse::<laravel::str::Ulid>(&RefKey::String(spelled.into()), "ulid");
+        use package_toolkit_for_rust_laravel::ulid::LowerUlid;
+
+        let spelled = "01hzy3m5q8v2n4k6r9t0w1x2y3";
+        let parsed = parse::<LowerUlid>(&RefKey::String(spelled.into()), "ulid");
         assert_eq!(parsed.map(|id| id.to_string()).as_deref(), Some(spelled));
-        assert_eq!(
-            parse::<laravel::str::Ulid>(&RefKey::String(spelled.to_lowercase()), "ulid"),
-            None
-        );
-        assert_eq!(parse::<laravel::str::Ulid>(&RefKey::Int(5), "ulid"), None);
+        for other in [spelled.to_uppercase(), "01HZY3m5q8v2n4k6r9t0w1x2y3".to_owned()] {
+            assert_eq!(parse::<LowerUlid>(&RefKey::String(other), "ulid"), None);
+        }
+        assert_eq!(parse::<LowerUlid>(&RefKey::Int(5), "ulid"), None);
         assert_eq!(described("ulid"), "ULID");
     }
 

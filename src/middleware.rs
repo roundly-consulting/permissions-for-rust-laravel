@@ -79,7 +79,7 @@ type Finder = fn(ScopeKey) -> std::pin::Pin<Box<dyn Future<Output = laravel::Res
 /// ```
 ///
 /// The route parameter must be the model's key ([`ScopeKey`]) in its canonical form: `05` or
-/// `+5` never alias the model `5`, an upper-case UUID or a lower-case ULID never alias the stored
+/// `+5` never alias the model `5`, an upper-case UUID or ULID never alias the stored
 /// one (`404`, as an unknown key). A route without the parameter fails
 /// with [`PermissionsError::MissingScopeParameter`].
 pub struct EnsurePermission<U> {

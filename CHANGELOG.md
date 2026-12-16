@@ -9,6 +9,10 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 ### Changed
 
 - Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+- ULID keys (`ulid-keys`, `ulid-scope-keys`) are the toolkit's `LowerUlid`: `model_id`, `scope_id`
+  and `roles.owner_id` are bound and stored lower case, as PHP's `HasUlids` stores them. A
+  `ModelRef` key is read in that spelling only; an upper-case ULID is now `UnsupportedKey` (it was
+  the only spelling accepted before).
 
 ### Added
 
