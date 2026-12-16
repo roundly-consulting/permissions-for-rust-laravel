@@ -6,9 +6,9 @@
 //! nullable owner pair: MySQL and PostgreSQL before 15 treat NULLs as distinct. The new unique
 //! index is built before the old one is dropped, so uniqueness never lapses.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .alter("roles", |table| {
             table.string("owner_type").nullable();

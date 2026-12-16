@@ -6,6 +6,10 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 
 ## Unreleased
 
+### Changed
+
+- Builds on Laravel Rust 0.3 (`laravel-rust = "0.3"`); migrations take 0.3's `Transaction`.
+
 ### Added
 
 - The Rust twin of `permissions-for-laravel` 2.1: the same seven tables, verdicts, fingerprints and

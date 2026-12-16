@@ -1,8 +1,8 @@
 //! Which permissions a role carries.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("permission_role", |table| {
             table.foreign_id("permission_id").references("permissions").cascade_on_delete();

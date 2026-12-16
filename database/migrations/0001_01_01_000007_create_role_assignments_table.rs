@@ -6,9 +6,9 @@
 //! - `fingerprint` is the sha256 of the whole identity tuple (holder, role, scope, window), so
 //!   every write is an idempotent upsert on one non-null unique column.
 
-use laravel::db::AnyTransaction;
+use laravel::db::Transaction;
 
-pub async fn migrate(tx: &mut AnyTransaction<'_>) -> laravel::Result<()> {
+pub async fn migrate(tx: &mut Transaction<'_>) -> laravel::Result<()> {
     tx.schema()
         .create("role_assignments", |table| {
             table.id();
