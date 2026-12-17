@@ -20,10 +20,10 @@ compile_error!("enable one of the `ulid-scope-keys` and `uuid-scope-keys` featur
 /// `ulid-keys` / `uuid-keys` feature (`PERMISSIONS_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-keys", feature = "uuid-keys")))]
 pub type HostKey = i64;
-/// A holder's key (the `ulid-keys` feature), bound and stored lower case as PHP's `HasUlids`
-/// stores it.
+/// A holder's key (the `ulid-keys` feature): the framework's `Ulid`, bound and stored lower case
+/// as PHP's `HasUlids` stores it.
 #[cfg(feature = "ulid-keys")]
-pub type HostKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type HostKey = laravel::str::Ulid;
 /// A holder's key (the `uuid-keys` feature).
 #[cfg(feature = "uuid-keys")]
 pub type HostKey = laravel::str::Uuid;
@@ -33,10 +33,10 @@ pub type HostKey = laravel::str::Uuid;
 /// (`PERMISSIONS_SCOPE_KEY_TYPE`).
 #[cfg(not(any(feature = "ulid-scope-keys", feature = "uuid-scope-keys")))]
 pub type ScopeKey = i64;
-/// A scope's key (the `ulid-scope-keys` feature), bound and stored lower case as PHP's
-/// `HasUlids` stores it.
+/// A scope's key (the `ulid-scope-keys` feature): the framework's `Ulid`, bound and stored lower
+/// case as PHP's `HasUlids` stores it.
 #[cfg(feature = "ulid-scope-keys")]
-pub type ScopeKey = package_toolkit_for_rust_laravel::ulid::LowerUlid;
+pub type ScopeKey = laravel::str::Ulid;
 /// A scope's key (the `uuid-scope-keys` feature).
 #[cfg(feature = "uuid-scope-keys")]
 pub type ScopeKey = laravel::str::Uuid;
@@ -149,15 +149,20 @@ mod tests {
 
     #[test]
     fn ulid_keys_are_canonical() {
-        use package_toolkit_for_rust_laravel::ulid::LowerUlid;
+        use laravel::str::Ulid;
 
         let spelled = "01hzy3m5q8v2n4k6r9t0w1x2y3";
-        let parsed = parse::<LowerUlid>(&RefKey::String(spelled.into()), "ulid");
+        let parsed = parse::<Ulid>(&RefKey::String(spelled.into()), "ulid");
         assert_eq!(parsed.map(|id| id.to_string()).as_deref(), Some(spelled));
-        for other in [spelled.to_uppercase(), "01HZY3m5q8v2n4k6r9t0w1x2y3".to_owned()] {
-            assert_eq!(parse::<LowerUlid>(&RefKey::String(other), "ulid"), None);
+        // Mixed case too, which `Ulid`'s own parser reads.
+        for other in [
+            spelled.to_uppercase(),
+            "01HZY3m5q8v2n4k6r9t0w1x2y3".to_owned(),
+            "01hzy3m5q8v2n4k6r9t0w1x2Y3".to_owned(),
+        ] {
+            assert_eq!(parse::<Ulid>(&RefKey::String(other), "ulid"), None);
         }
-        assert_eq!(parse::<LowerUlid>(&RefKey::Int(5), "ulid"), None);
+        assert_eq!(parse::<Ulid>(&RefKey::Int(5), "ulid"), None);
         assert_eq!(described("ulid"), "ULID");
     }
 

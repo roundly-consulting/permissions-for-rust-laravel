@@ -4,6 +4,16 @@ All notable changes to `permissions-for-rust-laravel` are documented in this fil
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses
 [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Changed
+
+- Builds on Laravel Rust 0.4 (`laravel-rust = "0.4"`) and the 0.2 roundly crates (toolkit, enums,
+  translatable).
+- **Breaking:** `HostKey` (the `ulid-keys` feature) and `ScopeKey` (the `ulid-scope-keys` feature)
+  are `laravel::str::Ulid` instead of the toolkit's removed `LowerUlid`. Keys still bind, store and
+  print lower case, and a key in text still counts only in its lower-case spelling.
+
 ## 0.1.0 - 2026-12-16
 
 ### Changed

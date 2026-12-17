@@ -26,7 +26,7 @@ helpers, plus opt-in scoped and time-boxed assignments and tenant-owned roles. I
 
 ## Installation
 
-Requires Rust 1.99 and Laravel Rust 0.3.
+Requires Rust 1.99 and Laravel Rust 0.4.
 
 ```bash
 cargo add permissions-for-rust-laravel
@@ -43,7 +43,7 @@ docs.rs only: your app's own `laravel-rust` driver feature (`database-postgres`,
 scopes and role owners keyed by them (`PERMISSIONS_SCOPE_KEY_TYPE`), enable a feature in `Cargo.toml`:
 
 ```toml
-permissions-for-rust-laravel = { version = "0.1", features = ["uuid-keys"] } # or "ulid-keys"; "uuid-scope-keys" / "ulid-scope-keys" for scopes
+permissions-for-rust-laravel = { version = "0.2", features = ["uuid-keys"] } # or "ulid-keys"; "uuid-scope-keys" / "ulid-scope-keys" for scopes
 ```
 
 ## Usage
